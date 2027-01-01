@@ -64,6 +64,7 @@
     "test:integration": "mocha test/integration --exit",
     "test": "npm run test:unit && npm run test:package",
     "check": "tsc --noEmit",
+    "check:package": "node scripts/check-package-content.cjs",
     "coverage": "nyc npm run test:unit",
     "lint": "eslint -c eslint.config.mjs .",
     "translate": "translate-adapter",
