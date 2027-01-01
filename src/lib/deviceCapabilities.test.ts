@@ -6,13 +6,13 @@ import {
 	getSyrTelemetryCommand,
 	isSyrDeviceModelId,
 	supportsSyrDeviceFeature,
-	SYR_DEVICE_MODEL_IDS,
-	SYR_DEVICE_MODELS,
-	SYR_API_PORT,
-	SYR_SERIAL_NUMBER_COMMAND,
 	SYR_ADDITIONAL_API_COMMANDS,
 	SYR_ADDITIONAL_MODEL_IDS,
+	SYR_API_PORT,
+	SYR_DEVICE_MODEL_IDS,
+	SYR_DEVICE_MODELS,
 	SYR_PUBLIC_API_MODEL_IDS,
+	SYR_SERIAL_NUMBER_COMMAND,
 	SYR_TELEMETRY_COMMANDS,
 } from "./deviceCapabilities";
 
@@ -40,7 +40,9 @@ describe("SYR device capabilities", () => {
 	it("uses one shared API port and identifies devices by serial number", () => {
 		assert.equal(SYR_API_PORT, 5333);
 		assert.equal(SYR_SERIAL_NUMBER_COMMAND, "SRN");
-		assert.ok(getSupportedSyrTelemetryCommands("trioLock").some(item => item.command === SYR_SERIAL_NUMBER_COMMAND));
+		assert.ok(
+			getSupportedSyrTelemetryCommands("trioLock").some(item => item.command === SYR_SERIAL_NUMBER_COMMAND),
+		);
 		assert.ok(SYR_ADDITIONAL_API_COMMANDS.includes(SYR_SERIAL_NUMBER_COMMAND));
 	});
 
@@ -126,6 +128,9 @@ describe("SYR device capabilities", () => {
 		assert.equal(getSyrTelemetryCommand("BUZ")?.set, true);
 		assert.equal(getSyrTelemetryCommand("NMT")?.set, true);
 		assert.equal(getSyrTelemetryCommand("FLO")?.set, false);
-		assert.equal(SYR_TELEMETRY_COMMANDS.every(command => command.get), true);
+		assert.equal(
+			SYR_TELEMETRY_COMMANDS.every(command => command.get),
+			true,
+		);
 	});
 });

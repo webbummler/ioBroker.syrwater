@@ -202,11 +202,7 @@ export const SYR_DEVICE_MODELS = {
 		needsAdmForProtectedValues: true,
 		bulkRead: "supported",
 		minimumFirmware: null,
-		features: [
-			...LEAK_PROTECTION_FEATURES,
-			"waterMeasurement",
-			"floorSensorAssociation",
-		],
+		features: [...LEAK_PROTECTION_FEATURES, "waterMeasurement", "floorSensorAssociation"],
 		notes: [
 			"Based on the SafeTech Connect 2422 hardware family.",
 			"WAMO documents missing pressure, temperature and conductivity sensors; do not create BAR, CEL or CND states for this profile.",
@@ -226,7 +222,6 @@ export const SYR_DEVICE_MODELS = {
 			"Keep-online operation can significantly reduce battery life; it must not be enabled by default.",
 		],
 	},
-
 } as const satisfies Record<SyrDeviceModelId, SyrDeviceModelDefinition>;
 
 /** Data types used by the telemetry commands in the SYR API reference. */
@@ -521,9 +516,41 @@ export const SYR_TELEMETRY_COMMANDS = [
  * availability have been confirmed before creating corresponding states.
  */
 export const SYR_ADDITIONAL_API_COMMANDS = [
-	"AB", "ADM(2)f", "ALA", "AVO", "BAR", "BAT", "CEL", "CND", "CNO", "FLO", "FRN", "FSL", "LTV", "MAC",
-	"NET", "PRF", "PN1", "PV1", "PT1", "PF1", "PM1", "PR1", "PB1", "PA1", "PW1",
-	"SLP", "SRN", "TYP", "UPG", "VER", "VOL", "WFC", "WFR", "WIP", "WGW",
+	"AB",
+	"ADM(2)f",
+	"ALA",
+	"AVO",
+	"BAR",
+	"BAT",
+	"CEL",
+	"CND",
+	"CNO",
+	"FLO",
+	"FRN",
+	"FSL",
+	"LTV",
+	"MAC",
+	"NET",
+	"PRF",
+	"PN1",
+	"PV1",
+	"PT1",
+	"PF1",
+	"PM1",
+	"PR1",
+	"PB1",
+	"PA1",
+	"PW1",
+	"SLP",
+	"SRN",
+	"TYP",
+	"UPG",
+	"VER",
+	"VOL",
+	"WFC",
+	"WFR",
+	"WIP",
+	"WGW",
 ] as const;
 
 /**
@@ -577,10 +604,10 @@ export function getSupportedSyrFeatureCommands(
  * @param modelId - Supported product model
  * @returns Supported telemetry command definitions
  */
-export function getSupportedSyrTelemetryCommands(
-	modelId: SyrDeviceModelId,
-): readonly SyrTelemetryCommandDefinition[] {
-	return SYR_TELEMETRY_COMMANDS.filter(command => command.supportedBy.some(supportedModel => supportedModel === modelId));
+export function getSupportedSyrTelemetryCommands(modelId: SyrDeviceModelId): readonly SyrTelemetryCommandDefinition[] {
+	return SYR_TELEMETRY_COMMANDS.filter(command =>
+		command.supportedBy.some(supportedModel => supportedModel === modelId),
+	);
 }
 
 /**
