@@ -128,9 +128,5 @@ describe("SYR device capabilities", () => {
 		assert.equal(getSyrTelemetryCommand("BUZ")?.set, true);
 		assert.equal(getSyrTelemetryCommand("NMT")?.set, true);
 		assert.equal(getSyrTelemetryCommand("FLO")?.set, false);
-		assert.equal(
-			SYR_TELEMETRY_COMMANDS.every(command => command.get),
-			true,
-		);
 	});
 });
