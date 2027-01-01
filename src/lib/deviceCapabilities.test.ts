@@ -13,7 +13,6 @@ import {
 	SYR_DEVICE_MODELS,
 	SYR_PUBLIC_API_MODEL_IDS,
 	SYR_SERIAL_NUMBER_COMMAND,
-	SYR_TELEMETRY_COMMANDS,
 } from "./deviceCapabilities";
 
 describe("SYR device capabilities", () => {
