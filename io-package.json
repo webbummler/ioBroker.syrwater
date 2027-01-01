@@ -1,0 +1,93 @@
+{
+	"common": {
+		"name": "syrwater",
+		"version": "0.0.1",
+		"news": {
+			"0.0.1": {
+				"en": "initial release",
+				"de": "Erstveröffentlichung",
+				"ru": "Начальная версия",
+				"pt": "lançamento inicial",
+				"nl": "Eerste uitgave",
+				"fr": "Première version",
+				"it": "Versione iniziale",
+				"es": "Versión inicial",
+				"pl": "Pierwsze wydanie",
+				"uk": "Початкова версія",
+				"zh-cn": "首次出版"
+			}
+		},
+		"titleLang": {
+			"en": "SYR Water Devices",
+			"de": "SYR-Wassergeräte",
+			"ru": "Водяные устройства SYR",
+			"pt": "Dispositivos de água SYR",
+			"nl": "SYR Waterapparaten",
+			"fr": "Appareils à eau SYR",
+			"it": "Dispositivi per l'acqua SYR",
+			"es": "Dispositivos de agua SYR",
+			"pl": "Urządzenia wodne SYR",
+			"uk": "Водопровідні пристрої SYR",
+			"zh-cn": "SYR 水设备"
+		},
+		"desc": {
+			"en": "Integrate SYR Water Devices via local API",
+			"de": "Integrieren Sie SYR Water Devices über die lokale API",
+			"ru": "Интегрируйте водные устройства SYR через локальный API",
+			"pt": "Integre dispositivos de água SYR via API local",
+			"nl": "Integreer SYR Water Devices via lokale API",
+			"fr": "Intégrez les appareils SYR Water via l'API locale",
+			"it": "Integra i dispositivi SYR Water tramite API locale",
+			"es": "Integre los dispositivos de agua SYR a través de API local",
+			"pl": "Zintegruj urządzenia wodne SYR poprzez lokalne API",
+			"uk": "Інтегруйте пристрої SYR Water Devices через локальний API",
+			"zh-cn": "通过本地 API 集成 SYR Water 设备"
+		},
+		"authors": [
+			"webbummler <moin@webbummler.de>"
+		],
+		"keywords": [
+			"SYR",
+			"water",
+			"ioBroker",
+			"local-api",
+			"IoT"
+		],
+		"licenseInformation": {
+			"type": "free",
+			"license": "MIT"
+		},
+		"platform": "Javascript/Node.js",
+		"icon": "syrwater.png",
+		"enabled": true,
+		"extIcon": "https://raw.githubusercontent.com/webbummler/ioBroker.syrwater/main/admin/syrwater.png",
+		"readme": "https://github.com/webbummler/ioBroker.syrwater/blob/main/README.md",
+		"loglevel": "info",
+		"tier": 3,
+		"nogit": true,
+		"mode": "daemon",
+		"type": "metering",
+		"compact": true,
+		"connectionType": "local",
+		"dataSource": "poll",
+		"adminUI": {
+			"config": "json"
+		},
+		"dependencies": [
+			{
+				"js-controller": ">=6.0.11"
+			}
+		],
+		"globalDependencies": [
+			{
+				"admin": ">=7.6.20"
+			}
+		]
+	},
+	"native": {
+		"apiTimeout": 5,
+		"pollInterval": 60
+	},
+	"objects": [],
+	"instanceObjects": []
+}
