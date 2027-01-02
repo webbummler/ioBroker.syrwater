@@ -7,6 +7,7 @@ import { DEFAULT_API_REQUEST_INTERVAL_SECONDS, validateSyrAdapterConfig } from "
 import { shouldRefreshSyrAdm } from "./lib/accessModeSession";
 import { createDeviceUnreachableStateObject } from "./lib/deviceStatus";
 import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
+import { sanitizeLogMessage } from "./lib/utils";
 
 interface ManagedDevice {
 	readonly client: SyrDeviceApiClient;
@@ -30,8 +31,11 @@ class Syrwater extends utils.Adapter {
 	private unloading = false;
 
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
-		super({ ...options, name: "syrwater" });
-		this.on("ready", this.onReady.bind(this));
+		super({
+			...options,
+			name: "syrwater",
+			ready: () => this.onReady(),
+		});
 		this.on("unload", this.onUnload.bind(this));
 	}
 
@@ -49,6 +53,7 @@ class Syrwater extends utils.Adapter {
 
 		await this.updateInstanceConnectionState();
 
+		const initialPolls: Promise<void>[] = [];
 		for (const configuredDevice of this.config.devices) {
 			const host = configuredDevice.host.trim();
 			const model = getSyrDeviceModel(configuredDevice.model);
@@ -80,8 +85,11 @@ class Syrwater extends utils.Adapter {
 				lastAdmSetAt: undefined,
 			};
 			this.managedDevices.set(host, managed);
-			void this.pollDevice(host, managed);
+			initialPolls.push(this.pollDevice(host, managed));
 		}
+
+		// Complete the first device initialization before reporting the adapter as ready.
+		await Promise.all(initialPolls);
 	}
 
 	/**
@@ -113,7 +121,7 @@ class Syrwater extends utils.Adapter {
 				} catch (sleepError) {
 					if (!device.sleepFailureLogged) {
 						this.log.warn(
-							`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`,
+							sanitizeLogMessage(`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`),
 						);
 						device.sleepFailureLogged = true;
 					}
@@ -175,7 +183,7 @@ class Syrwater extends utils.Adapter {
 				await this.setStateChangedAsync(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
 			}
 			if (!device.connected) {
-				this.log.info(`Connected to SYR device ${device.name} (${result.serialNumber}).`);
+				this.log.info(sanitizeLogMessage(`Connected to SYR device ${device.name} (${result.serialNumber}).`));
 			}
 			device.connected = true;
 			device.failureLogged = false;
@@ -192,13 +200,13 @@ class Syrwater extends utils.Adapter {
 					await this.setStateChangedAsync(`${device.serialNumber}.info.unreachable`, true, true);
 				} catch (stateError) {
 					this.log.debug(
-						`Could not update unreachable state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`,
+						sanitizeLogMessage(`Could not update unreachable state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`),
 					);
 				}
 			}
 			if (!device.failureLogged) {
 				this.log.warn(
-					`Communication with SYR device at ${device.host} failed: ${error instanceof Error ? error.message : String(error)}`,
+					sanitizeLogMessage(`Communication with SYR device at ${device.host} failed: ${error instanceof Error ? error.message : String(error)}`),
 				);
 				device.failureLogged = true;
 			}
@@ -231,7 +239,7 @@ class Syrwater extends utils.Adapter {
 			await this.setStateChangedAsync("info.connection", connected, true);
 		} catch (error) {
 			this.log.warn(
-				`Could not update adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
+				sanitizeLogMessage(`Could not update adapter connection state: ${error instanceof Error ? error.message : String(error)}`),
 			);
 		}
 	}

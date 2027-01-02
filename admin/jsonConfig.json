@@ -12,7 +12,8 @@
 					"attr": "name",
 					"title": "Name",
 					"width": "15%",
-					"default": ""
+					"default": "",
+					"sort": true
 				},
 				{
 					"type": "text",
