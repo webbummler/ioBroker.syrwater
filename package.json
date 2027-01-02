@@ -89,7 +89,8 @@
     "instrument": true,
     "require": [
       "ts-node/register"
-    ]
+    ],
+    "all": true
   },
   "bugs": {
     "url": "https://github.com/webbummler/ioBroker.syrwater/issues"
