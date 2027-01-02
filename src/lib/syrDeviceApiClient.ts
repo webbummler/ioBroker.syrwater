@@ -54,9 +54,7 @@ export class SyrDeviceApiClient {
 		this.timeoutMs = options.timeoutMs;
 		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? 2_000;
 		this.fetchImplementation = options.fetchImplementation ?? fetch;
-		this.wait =
-			options.wait ??
-			((milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds)));
+		this.wait = options.wait ?? ((milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds)));
 		this.now = options.now ?? Date.now;
 	}
 
@@ -87,9 +85,7 @@ export class SyrDeviceApiClient {
 			}
 
 			const firmwareVersion =
-				typeof payload.getVER === "string" && payload.getVER.trim().length > 0
-					? payload.getVER.trim()
-					: null;
+				typeof payload.getVER === "string" && payload.getVER.trim().length > 0 ? payload.getVER.trim() : null;
 
 			return {
 				serialNumber: serialNumber.trim(),
