@@ -83,7 +83,7 @@ class Syrwater extends utils.Adapter {
 	 * @param device - Runtime state for this device
 	 */
 	private async pollDevice(configuredIp: string, device: ManagedDevice): Promise<void> {
-		if (this.unloading) {
+		if (this.isUnloading()) {
 			return;
 		}
 
@@ -176,12 +176,23 @@ class Syrwater extends utils.Adapter {
 				device.failureLogged = true;
 			}
 		} finally {
-			if (!this.unloading) {
+			if (!this.isUnloading()) {
 				device.timer = this.setTimeout(() => {
 					void this.pollDevice(configuredIp, device);
 				}, this.config.pollInterval * 1_000);
 			}
 		}
+	}
+
+	/**
+	 * Checks whether the adapter is being unloaded.
+	 *
+	 * The value can change while an asynchronous polling cycle is running.
+	 *
+	 * @returns True when polling must stop
+	 */
+	private isUnloading(): boolean {
+		return this.unloading;
 	}
 
 	/**
