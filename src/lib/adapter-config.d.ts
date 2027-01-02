@@ -1,9 +1,17 @@
 // This file extends the AdapterConfig type from "@iobroker/types"
 
+/** One manually configured SYR device in the adapter instance settings. */
+interface SyrConfiguredDeviceConfig {
+	name: string;
+	ip: string;
+	model: import("./deviceCapabilities").SyrDeviceModelId;
+}
+
 // Augment the globally declared type ioBroker.AdapterConfig
 declare global {
 	namespace ioBroker {
 		interface AdapterConfig {
+			devices: SyrConfiguredDeviceConfig[];
 			apiTimeout: number;
 			pollInterval: number;
 		}
@@ -11,5 +19,4 @@ declare global {
 }
 
 // this is required so the above AdapterConfig is found by TypeScript / type checking
-export { };
-
+export {};
