@@ -11,7 +11,7 @@ interface ManagedDevice {
 	readonly modelId: SyrDeviceModelId;
 	readonly ip: string;
 	readonly name: string;
-	timer: ReturnType<typeof setTimeout> | undefined;
+	timer: ioBroker.Timeout;
 	failureLogged: boolean;
 	connected: boolean;
 	serialNumber: string | undefined;
@@ -66,7 +66,7 @@ class Syrwater extends utils.Adapter {
 				modelId: configuredDevice.model,
 				ip: configuredDevice.ip,
 				name: configuredDevice.name?.trim() || model.name,
-				timer: undefined,
+				timer: null,
 				failureLogged: false,
 				connected: false,
 				serialNumber: undefined,
@@ -100,7 +100,6 @@ class Syrwater extends utils.Adapter {
 				type: "device",
 				common: {
 					name: device.name,
-					model: getSyrDeviceModel(device.modelId).name,
 					manufacturer: "SYR",
 				},
 				native: {
@@ -208,9 +207,9 @@ class Syrwater extends utils.Adapter {
 		this.unloading = true;
 		try {
 			for (const device of this.managedDevices.values()) {
-				if (device.timer !== undefined) {
+				if (device.timer !== null) {
 					this.clearTimeout(device.timer);
-					device.timer = undefined;
+					device.timer = null;
 				}
 			}
 			this.managedDevices.clear();
