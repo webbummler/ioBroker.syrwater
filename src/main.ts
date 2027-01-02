@@ -80,7 +80,7 @@ class Syrwater extends utils.Adapter {
 	/**
 	 * Reads one device and schedules its next poll only after the current cycle completes.
 	 *
-	 * @param configuredIp - Configured device address used to find the runtime entry
+	 * @param configuredHost - Configured device host used to find the runtime entry
 	 * @param device - Runtime state for this device
 	 */
 	private async pollDevice(configuredHost: string, device: ManagedDevice): Promise<void> {
