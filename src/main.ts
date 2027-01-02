@@ -16,7 +16,6 @@ interface ManagedDevice {
 	failureLogged: boolean;
 	connected: boolean;
 	serialNumber: string | undefined;
-	unreachableStateInitialized: boolean;
 }
 
 /** ioBroker adapter for SYR water devices using their local HTTP API. */
@@ -73,7 +72,6 @@ class Syrwater extends utils.Adapter {
 				failureLogged: false,
 				connected: false,
 				serialNumber: undefined,
-				unreachableStateInitialized: false,
 			};
 			this.managedDevices.set(host, managed);
 			void this.pollDevice(host, managed);
@@ -116,12 +114,7 @@ class Syrwater extends utils.Adapter {
 				common: { name: "Device information" },
 				native: {},
 			});
-			if (!device.unreachableStateInitialized) {
-				await this.setObjectNotExistsAsync(`${deviceId}.info.unreachable`, createDeviceUnreachableStateObject());
-				// Remove the device-level connection state created by earlier development builds.
-				await this.delObjectAsync(`${deviceId}.info.connection`);
-				device.unreachableStateInitialized = true;
-			}
+			await this.setObjectNotExistsAsync(`${deviceId}.info.unreachable`, createDeviceUnreachableStateObject());
 			await this.setObjectNotExistsAsync(`${deviceId}.info.serialNumber`, {
 				type: "state",
 				common: {
