@@ -177,10 +177,10 @@ class Syrwater extends utils.Adapter {
 				native: {},
 			});
 
-			await this.setStateChangedAndWait(`${deviceId}.info.unreachable`, false, true);
-			await this.setStateChangedAndWait(`${deviceId}.info.serialNumber`, result.serialNumber, true);
+			await this.setStateChangedAndWait(`${deviceId}.info.unreachable`, false);
+			await this.setStateChangedAndWait(`${deviceId}.info.serialNumber`, result.serialNumber);
 			if (result.firmwareVersion !== null) {
-				await this.setStateChangedAndWait(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
+				await this.setStateChangedAndWait(`${deviceId}.info.firmwareVersion`, result.firmwareVersion);
 			}
 			if (!device.connected) {
 				this.log.info(sanitizeLogMessage(`Connected to SYR device ${device.name} (${result.serialNumber}).`));
