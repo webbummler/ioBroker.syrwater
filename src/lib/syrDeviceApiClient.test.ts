@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "mocha";
 import { SyrDeviceApiClient } from "./syrDeviceApiClient";
 
-function getRequestedUrl(input: RequestInfo | URL): string {
+function getRequestedUrl(input: string | URL | { readonly url: string }): string {
 	return typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 }
 
