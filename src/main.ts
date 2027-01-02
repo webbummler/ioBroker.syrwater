@@ -122,8 +122,8 @@ class Syrwater extends utils.Adapter {
 					if (!device.sleepFailureLogged) {
 						this.log.warn(
 							sanitizeLogMessage(
-							`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`,
-						),
+								`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`,
+							),
 						);
 						device.sleepFailureLogged = true;
 					}
