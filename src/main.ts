@@ -14,6 +14,7 @@ interface ManagedDevice {
 	readonly name: string;
 	timer: ReturnType<typeof setTimeout> | undefined;
 	failureLogged: boolean;
+	serialNumber: string | undefined;
 }
 
 /** ioBroker adapter for SYR water devices using their local HTTP API. */
@@ -41,6 +42,10 @@ class Syrwater extends utils.Adapter {
 
 		for (const configuredDevice of this.config.devices) {
 			const model = getSyrDeviceModel(configuredDevice.model);
+			if (model.bulkRead !== "supported") {
+				this.log.warn(`Polling for ${model.name} is not available yet because this profile uses individual API commands.`);
+				continue;
+			}
 			const client = new SyrDeviceApiClient({
 				ip: configuredDevice.ip,
 				apiPath: model.apiPath,
@@ -59,6 +64,7 @@ class Syrwater extends utils.Adapter {
 				name: configuredDevice.name?.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
+				serialNumber: undefined,
 			};
 			this.managedDevices.set(configuredDevice.ip, managed);
 			void this.pollDevice(configuredDevice.ip, managed);
@@ -84,6 +90,7 @@ class Syrwater extends utils.Adapter {
 			}
 
 			const deviceId = serialNumber;
+			device.serialNumber = deviceId;
 			await this.setObjectNotExistsAsync(deviceId, {
 				type: "device",
 				common: {
@@ -140,9 +147,18 @@ class Syrwater extends utils.Adapter {
 			if (result.firmwareVersion !== null) {
 				await this.setStateChangedAsync(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
 			}
+			if (device.failureLogged) {
+				this.log.info(`Connected to SYR device ${device.name} (${result.serialNumber}).`);
+			}
 			device.failureLogged = false;
-			this.log.debug(`Connected to SYR device ${device.name} (${result.serialNumber}).`);
 		} catch (error) {
+			if (device.serialNumber) {
+				try {
+					await this.setStateChangedAsync(`${device.serialNumber}.info.connection`, false, true);
+				} catch (stateError) {
+					this.log.debug(`Could not update connection state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`);
+				}
+			}
 			if (!device.failureLogged) {
 				this.log.warn(
 					`Communication with SYR device at ${device.ip} failed: ${error instanceof Error ? error.message : String(error)}`,
