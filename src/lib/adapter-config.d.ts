@@ -5,6 +5,7 @@ interface SyrConfiguredDeviceConfig {
 	name: string;
 	host: string;
 	model: import("./deviceCapabilities").SyrDeviceModelId;
+	/** Keep a sleep-capable device online instead of sending it to sleep after polling. */
 	keepOnline?: boolean;
 }
 
