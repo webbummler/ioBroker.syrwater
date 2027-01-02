@@ -5,7 +5,17 @@
  *
  * @returns Object definition for the device's info.unreachable state
  */
-export function createDeviceUnreachableStateObject() {
+export function createDeviceUnreachableStateObject(): {
+	type: "state";
+	common: {
+		name: string;
+		type: "boolean";
+		role: string;
+		read: boolean;
+		write: boolean;
+	};
+	native: Record<string, never>;
+} {
 	return {
 		type: "state" as const,
 		common: {
