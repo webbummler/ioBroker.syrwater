@@ -14,6 +14,7 @@ interface ManagedDevice {
 	readonly name: string;
 	timer: ReturnType<typeof setTimeout> | undefined;
 	failureLogged: boolean;
+	connected: boolean;
 	serialNumber: string | undefined;
 }
 
@@ -64,6 +65,7 @@ class Syrwater extends utils.Adapter {
 				name: configuredDevice.name?.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
+				connected: false,
 				serialNumber: undefined,
 			};
 			this.managedDevices.set(configuredDevice.ip, managed);
@@ -147,11 +149,15 @@ class Syrwater extends utils.Adapter {
 			if (result.firmwareVersion !== null) {
 				await this.setStateChangedAsync(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
 			}
-			if (device.failureLogged) {
+			if (!device.connected) {
 				this.log.info(`Connected to SYR device ${device.name} (${result.serialNumber}).`);
 			}
+			device.connected = true;
 			device.failureLogged = false;
+			await this.updateInstanceConnectionState();
 		} catch (error) {
+			device.connected = false;
+			await this.updateInstanceConnectionState();
 			if (device.serialNumber) {
 				try {
 					await this.setStateChangedAsync(`${device.serialNumber}.info.connection`, false, true);
@@ -172,6 +178,14 @@ class Syrwater extends utils.Adapter {
 				}, this.config.pollInterval * 1_000);
 			}
 		}
+	}
+
+	/**
+	 * Updates the adapter instance connection state when at least one device is reachable.
+	 */
+	private async updateInstanceConnectionState(): Promise<void> {
+		const connected = [...this.managedDevices.values()].some(device => device.connected);
+		await this.setStateChangedAsync("info.connection", connected, true);
 	}
 
 	/**
