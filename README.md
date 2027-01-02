@@ -123,6 +123,7 @@ Please refer to the [`dev-server` documentation](https://github.com/ioBroker/dev
 * (webbummler) initial release
 * (webbummler) ADD: configure SYR devices by IPv4 address or hostname and model, with validated HTTP timeout and polling interval.
 * (webbummler) ADD: establish per-device TRIO DFR LS communication using `/get/all` and a two-second request-spacing parameter.
+* (webbummler) ADD: report device reachability through `info.unreachable`.
 
 ## License
 MIT License

@@ -4,6 +4,7 @@
 import * as utils from "@iobroker/adapter-core";
 import { getSyrDeviceModel, type SyrDeviceModelId } from "./lib/deviceCapabilities";
 import { DEFAULT_API_REQUEST_INTERVAL_MS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
+import { createDeviceUnreachableStateObject } from "./lib/deviceStatus";
 import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
 
 interface ManagedDevice {
@@ -15,6 +16,7 @@ interface ManagedDevice {
 	failureLogged: boolean;
 	connected: boolean;
 	serialNumber: string | undefined;
+	unreachableStateInitialized: boolean;
 }
 
 /** ioBroker adapter for SYR water devices using their local HTTP API. */
@@ -71,6 +73,7 @@ class Syrwater extends utils.Adapter {
 				failureLogged: false,
 				connected: false,
 				serialNumber: undefined,
+				unreachableStateInitialized: false,
 			};
 			this.managedDevices.set(host, managed);
 			void this.pollDevice(host, managed);
@@ -113,17 +116,12 @@ class Syrwater extends utils.Adapter {
 				common: { name: "Device information" },
 				native: {},
 			});
-			await this.setObjectNotExistsAsync(`${deviceId}.info.connection`, {
-				type: "state",
-				common: {
-					name: "Connection",
-					type: "boolean",
-					role: "indicator.connected",
-					read: true,
-					write: false,
-				},
-				native: {},
-			});
+			if (!device.unreachableStateInitialized) {
+				await this.setObjectNotExistsAsync(`${deviceId}.info.unreachable`, createDeviceUnreachableStateObject());
+				// Remove the device-level connection state created by earlier development builds.
+				await this.delObjectAsync(`${deviceId}.info.connection`);
+				device.unreachableStateInitialized = true;
+			}
 			await this.setObjectNotExistsAsync(`${deviceId}.info.serialNumber`, {
 				type: "state",
 				common: {
@@ -147,7 +145,7 @@ class Syrwater extends utils.Adapter {
 				native: {},
 			});
 
-			await this.setStateChangedAsync(`${deviceId}.info.connection`, true, true);
+			await this.setStateChangedAsync(`${deviceId}.info.unreachable`, false, true);
 			await this.setStateChangedAsync(`${deviceId}.info.serialNumber`, result.serialNumber, true);
 			if (result.firmwareVersion !== null) {
 				await this.setStateChangedAsync(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
@@ -163,10 +161,10 @@ class Syrwater extends utils.Adapter {
 			await this.updateInstanceConnectionState();
 			if (device.serialNumber) {
 				try {
-					await this.setStateChangedAsync(`${device.serialNumber}.info.connection`, false, true);
+					await this.setStateChangedAsync(`${device.serialNumber}.info.unreachable`, true, true);
 				} catch (stateError) {
 					this.log.debug(
-						`Could not update connection state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`,
+						`Could not update unreachable state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`,
 					);
 				}
 			}
