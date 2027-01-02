@@ -115,8 +115,7 @@ describe("SyrDeviceApiClient", () => {
 			apiPath: "neosoft",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
-			fetchImplementation: () =>
-				Promise.resolve(new Response(JSON.stringify({ "setADM(2)f": "ERROR: NSC" }))),
+			fetchImplementation: () => Promise.resolve(new Response(JSON.stringify({ "setADM(2)f": "ERROR: NSC" }))),
 		});
 		assert.equal(await client.setAdmMode(), false);
 	});
