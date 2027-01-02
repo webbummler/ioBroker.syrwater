@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "mocha";
 import { SyrDeviceApiClient } from "./syrDeviceApiClient";
 
+function getRequestedUrl(input: RequestInfo | URL): string {
+	return typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+}
+
 describe("SyrDeviceApiClient", () => {
 	it("reads /trio/get/all and extracts SRN and VER", async () => {
 		let requestedUrl = "";
@@ -11,7 +15,7 @@ describe("SyrDeviceApiClient", () => {
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
 			fetchImplementation: input => {
-				requestedUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+				requestedUrl = getRequestedUrl(input);
 				return Promise.resolve(
 					new Response(JSON.stringify({ getSRN: "123456789", getVER: "134", getFSL: null })),
 				);
@@ -24,20 +28,74 @@ describe("SyrDeviceApiClient", () => {
 		assert.equal(result.payload.getFSL, null);
 	});
 
-	it("uses a hostname in the request URL", async () => {
-		let requestedUrl = "";
+	it("uses the shared /get/all endpoint for every configured API path", async () => {
+		for (const apiPath of ["trio", "neosoft", "safe-tec", "floorsensor"]) {
+			let requestedUrl = "";
+			const client = new SyrDeviceApiClient({
+				host: "syr-device.local",
+				apiPath,
+				timeoutMs: 5_000,
+				minimumRequestIntervalMs: 0,
+				fetchImplementation: input => {
+					requestedUrl = getRequestedUrl(input);
+					return Promise.resolve(
+						new Response(JSON.stringify({ SRN: "123456789", VER: "1.2" })),
+					);
+				},
+			});
+			const result = await client.getAll();
+			assert.equal(requestedUrl, `http://syr-device.local:5333/${apiPath}/get/all`);
+			assert.equal(result.serialNumber, "123456789");
+			assert.equal(result.firmwareVersion, "1.2");
+		}
+	});
+
+	it("sets the required access mode, reads the device and optionally sends it to sleep", async () => {
+		const requestedUrls: string[] = [];
+		const responses = [
+			new Response(JSON.stringify({ "ADM(1)": "SERVICE" })),
+			new Response(JSON.stringify({ getSRN: "123456789", getVER: "134" })),
+			new Response(JSON.stringify({ SLP: "OK" })),
+		];
 		const client = new SyrDeviceApiClient({
-			host: "syr-device.local",
-			apiPath: "trio",
+			host: "192.0.2.10",
+			apiPath: "safe-tec",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
 			fetchImplementation: input => {
-				requestedUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				return Promise.resolve(new Response(JSON.stringify({ getSRN: "123", getVER: "134" })));
+				requestedUrls.push(getRequestedUrl(input));
+				const response = responses.shift();
+				if (!response) throw new Error("Unexpected request.");
+				return Promise.resolve(response);
 			},
 		});
-		await client.getAll();
-		assert.equal(requestedUrl, "http://syr-device.local:5333/trio/get/all");
+
+		await client.setAccessMode("service");
+		const result = await client.getAll();
+		await client.setSleepMode();
+
+		assert.equal(result.serialNumber, "123456789");
+		assert.deepEqual(requestedUrls, [
+			"http://192.0.2.10:5333/safe-tec/set/ADM/(1)",
+			"http://192.0.2.10:5333/safe-tec/get/all",
+			"http://192.0.2.10:5333/safe-tec/set/SLP",
+		]);
+	});
+
+	it("uses the FACTORY access command required by SafeFloor", async () => {
+		let requestedUrl = "";
+		const client = new SyrDeviceApiClient({
+			host: "192.0.2.10",
+			apiPath: "floorsensor",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 0,
+			fetchImplementation: input => {
+				requestedUrl = getRequestedUrl(input);
+				return Promise.resolve(new Response(JSON.stringify({ "ADM(2)f": "FACTORY" })));
+			},
+		});
+		await client.setAccessMode("factory");
+		assert.equal(requestedUrl, "http://192.0.2.10:5333/floorsensor/set/ADM/(2)f");
 	});
 
 	it("rejects non-success HTTP status codes", async () => {
@@ -59,7 +117,7 @@ describe("SyrDeviceApiClient", () => {
 			minimumRequestIntervalMs: 0,
 			fetchImplementation: () => Promise.resolve(new Response(JSON.stringify({ getVER: "134" }))),
 		});
-		await assert.rejects(client.getAll(), /getSRN/);
+		await assert.rejects(client.getAll(), /serial number/);
 	});
 
 	it("reserves the configured interval between queued request starts", async () => {
