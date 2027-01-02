@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "mocha";
 import adminConfig from "../../admin/jsonConfig.json";
 import {
+	MAX_SYR_DEVICES,
 	DEFAULT_API_REQUEST_INTERVAL_MS,
 	DEFAULT_API_REQUEST_INTERVAL_SECONDS,
 	SYR_DEVICE_HOST_REGEX,
@@ -54,6 +55,19 @@ describe("deviceConfiguration", () => {
 			hostSetting?.validator,
 			`!!data.host && (typeof data.host === 'string') && ${SYR_DEVICE_HOST_REGEX.toString()}.test(data.host.trim())`,
 		);
+	});
+
+	it("limits the configured device count to 84", () => {
+		const devices = Array.from({ length: MAX_SYR_DEVICES + 1 }, (_, index) => ({
+			host: "syr-" + index + ".local",
+			model: "trioDfrLs",
+		}));
+		const errors = validateSyrAdapterConfig({
+			devices,
+			apiTimeout: 5,
+			pollInterval: 60,
+		});
+		assert.ok(errors.some(error => error.includes("maximum of " + MAX_SYR_DEVICES + " SYR devices")));
 	});
 
 	it("accepts an empty device list and valid global settings", () => {

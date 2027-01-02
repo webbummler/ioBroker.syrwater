@@ -3,10 +3,18 @@
  */
 import * as utils from "@iobroker/adapter-core";
 import { getSyrDeviceModel, supportsSyrDeviceFeature, type SyrDeviceModelId } from "./lib/deviceCapabilities";
-import { DEFAULT_API_REQUEST_INTERVAL_SECONDS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
+import {
+	DEFAULT_API_REQUEST_INTERVAL_SECONDS,
+	MAX_CONCURRENT_API_REQUESTS,
+	validateSyrAdapterConfig,
+} from "./lib/deviceConfiguration";
 import { shouldRefreshSyrAdm } from "./lib/accessModeSession";
 import { createDeviceUnreachableStateObject } from "./lib/deviceStatus";
-import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
+import { SyrDeviceApiClient, type SyrDeviceReadResult } from "./lib/syrDeviceApiClient";
+import { SyrDeviceIdentityRegistry } from "./lib/deviceIdentityRegistry";
+import { reconcileObjectMetadata } from "./lib/objectMetadata";
+import { PollTaskTracker } from "./lib/pollTaskTracker";
+import { SyrDeviceRequestLimiter } from "./lib/syrDeviceRequestLimiter";
 import { sanitizeLogMessage } from "./lib/utils";
 
 interface ManagedDevice {
@@ -20,15 +28,31 @@ interface ManagedDevice {
 	readonly name: string;
 	timer: ioBroker.Timeout | undefined;
 	failureLogged: boolean;
+	persistenceFailureLogged: boolean;
 	sleepFailureLogged: boolean;
+	identityConflictLogged: boolean;
 	connected: boolean;
 	serialNumber: string | undefined;
 }
 
+interface DeviceApiPollResult {
+	readonly result: SyrDeviceReadResult;
+	readonly deviceId: string;
+}
+
+const DEVICE_COMMON_KEYS = ["name"] as const;
+const DEVICE_NATIVE_KEYS = ["host", "manufacturer", "model"] as const;
+const CHANNEL_COMMON_KEYS = ["name"] as const;
+const STATE_COMMON_KEYS = ["name", "type", "role", "read", "write", "unit", "min", "max", "step", "states", "def"] as const;
+
 /** ioBroker adapter for SYR water devices using their local HTTP API. */
 class Syrwater extends utils.Adapter {
 	private readonly managedDevices = new Map<string, ManagedDevice>();
+	private readonly identityRegistry = new SyrDeviceIdentityRegistry();
+	private readonly pollTasks = new PollTaskTracker();
+	private readonly requestLimiter = new SyrDeviceRequestLimiter(MAX_CONCURRENT_API_REQUESTS);
 	private unloading = false;
+	private connectionStateFailureLogged = false;
 
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
 		super({
@@ -36,7 +60,7 @@ class Syrwater extends utils.Adapter {
 			name: "syrwater",
 			ready: () => this.onReady(),
 		});
-		this.on("unload", this.onUnload.bind(this));
+		this.on("unload", callback => this.onUnload(callback));
 	}
 
 	/**
@@ -50,6 +74,7 @@ class Syrwater extends utils.Adapter {
 			for (const error of errors) {
 				this.log.error(error);
 			}
+			this.terminate("Invalid SYR adapter configuration.", utils.EXIT_CODES.INVALID_ADAPTER_CONFIG);
 			return;
 		}
 
@@ -63,10 +88,8 @@ class Syrwater extends utils.Adapter {
 				timeoutMs: this.config.apiTimeout * 1_000,
 				minimumRequestIntervalMs:
 					(configuredDevice.minimumRequestInterval ?? DEFAULT_API_REQUEST_INTERVAL_SECONDS) * 1_000,
-				wait: milliseconds =>
-					new Promise(resolve => {
-						this.setTimeout(resolve, milliseconds);
-					}),
+				requestLimiter: this.requestLimiter,
+				wait: (milliseconds, signal) => this.waitForRequestInterval(milliseconds, signal),
 			});
 
 			const managed: ManagedDevice = {
@@ -79,13 +102,15 @@ class Syrwater extends utils.Adapter {
 				name: configuredDevice.name.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
+				persistenceFailureLogged: false,
 				sleepFailureLogged: false,
+				identityConflictLogged: false,
 				connected: false,
 				serialNumber: undefined,
 				lastAdmSetAt: undefined,
 			};
 			this.managedDevices.set(host, managed);
-			initialPolls.push(this.pollDevice(host, managed));
+			initialPolls.push(this.startPoll(host, managed));
 		}
 
 		// Complete the first device initialization before reporting the adapter as ready.
@@ -93,10 +118,30 @@ class Syrwater extends utils.Adapter {
 	}
 
 	/**
-	 * Reads one device and schedules its next poll only after the current cycle completes.
+	 * Registers a polling task so shutdown can wait for it.
 	 *
-	 * @param configuredHost - Configured device host used to find the runtime entry
-	 * @param device - Runtime state for this device
+	 * @param configuredHost - Configured host used to find the runtime entry.
+	 * @param device - Runtime state for the configured device.
+	 * @returns The tracked polling task.
+	 */
+	private startPoll(configuredHost: string, device: ManagedDevice): Promise<void> {
+		return this.pollTasks.track(
+			this.pollDevice(configuredHost, device).catch(error => {
+				this.log.error(
+					sanitizeLogMessage(
+						"Unexpected polling error for SYR device " + device.name + " (" + device.host + "): " +
+							(error instanceof Error ? error.message : String(error)),
+					),
+				);
+			}),
+		);
+	}
+
+	/**
+	 * Reads one device, separates transport failures from database failures and schedules its next poll.
+	 *
+	 * @param configuredHost - Configured device host used to find the runtime entry.
+	 * @param device - Runtime state for this device.
 	 */
 	private async pollDevice(configuredHost: string, device: ManagedDevice): Promise<void> {
 		if (this.isUnloading()) {
@@ -104,144 +149,356 @@ class Syrwater extends utils.Adapter {
 		}
 
 		try {
-			if (device.admRequired && shouldRefreshSyrAdm(device.lastAdmSetAt, Date.now())) {
-				// ADM is optional on newer firmware; remember when the endpoint is absent.
-				device.lastAdmSetAt = undefined;
-				device.admRequired = await device.client.setAdmMode();
-				if (device.admRequired) {
-					device.lastAdmSetAt = Date.now();
+			let apiResult: DeviceApiPollResult | undefined;
+			try {
+				apiResult = await this.readDeviceFromApi(device);
+			} catch (error) {
+				if (!this.isUnloading()) {
+					await this.handleApiFailure(device, error);
 				}
+				return;
 			}
 
-			const result = await device.client.getAll();
-			if (device.supportsSleepManagement && !device.keepOnline) {
-				try {
-					await device.client.setSleepMode();
-					device.sleepFailureLogged = false;
-				} catch (sleepError) {
-					if (!device.sleepFailureLogged) {
-						this.log.warn(
-							sanitizeLogMessage(
-								`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`,
-							),
-						);
-						device.sleepFailureLogged = true;
-					}
-				} finally {
-					// Sleeping may end ADM access; request it again before the next poll.
-					device.lastAdmSetAt = undefined;
-				}
-			}
-			const serialNumber = result.serialNumber.replace(/[.\s]+/g, "_");
-			if (!/^[A-Za-z0-9_-]+$/.test(serialNumber)) {
-				throw new Error("The device returned a serial number that cannot be used as an ioBroker object ID.");
+			if (!apiResult || this.isUnloading()) {
+				return;
 			}
 
-			const deviceId = serialNumber;
-			device.serialNumber = deviceId;
-			await this.setObjectNotExists(deviceId, {
-				type: "device",
-				common: {
-					name: device.name,
-				},
-				native: {
-					host: device.host,
-					manufacturer: "SYR",
-					model: device.modelId,
-				},
-			});
-			await this.setObjectNotExists(`${deviceId}.info`, {
-				type: "channel",
-				common: { name: "Device information" },
-				native: {},
-			});
-			await this.setObjectNotExists(`${deviceId}.info.unreachable`, createDeviceUnreachableStateObject());
-			await this.setObjectNotExists(`${deviceId}.info.serialNumber`, {
-				type: "state",
-				common: {
-					name: "Serial number",
-					type: "string",
-					role: "text",
-					read: true,
-					write: false,
-				},
-				native: {},
-			});
-			await this.setObjectNotExists(`${deviceId}.info.firmwareVersion`, {
-				type: "state",
-				common: {
-					name: "Firmware version",
-					type: "string",
-					role: "text",
-					read: true,
-					write: false,
-				},
-				native: {},
-			});
-
-			await this.setStateChangedAndWait(`${deviceId}.info.unreachable`, false);
-			await this.setStateChangedAndWait(`${deviceId}.info.serialNumber`, result.serialNumber);
-			if (result.firmwareVersion !== null) {
-				await this.setStateChangedAndWait(`${deviceId}.info.firmwareVersion`, result.firmwareVersion);
-			}
-			if (!device.connected) {
-				this.log.info(sanitizeLogMessage(`Connected to SYR device ${device.name} (${result.serialNumber}).`));
-			}
+			const wasConnected = device.connected;
 			device.connected = true;
 			device.failureLogged = false;
-			await this.updateInstanceConnectionState();
-		} catch (error) {
-			// A failed poll may indicate that the device no longer accepts the cached access mode.
-			if (device.admRequired) {
-				device.lastAdmSetAt = undefined;
+			await this.updateInstanceConnectionStateSafely();
+
+			const registration = this.identityRegistry.register(
+				configuredHost,
+				apiResult.deviceId,
+				device.serialNumber,
+			);
+			if (!registration.accepted) {
+				if (!device.identityConflictLogged) {
+					this.log.error(
+						"SYR device at " + device.host + " reported serial number " + apiResult.result.serialNumber +
+							", but that identity is already owned by " + registration.ownerHost +
+							". Refusing to write to the shared device tree.",
+					);
+					device.identityConflictLogged = true;
+				}
+				return;
 			}
-			device.connected = false;
-			await this.updateInstanceConnectionState();
-			if (device.serialNumber) {
-				await this.setStateChangedAndWait(`${device.serialNumber}.info.unreachable`, true);
+			device.identityConflictLogged = false;
+			device.serialNumber = apiResult.deviceId;
+
+			try {
+				await this.persistDeviceReadResult(device, apiResult);
+				device.persistenceFailureLogged = false;
+			} catch (error) {
+				if (!this.isUnloading() && !device.persistenceFailureLogged) {
+					this.log.error(
+						sanitizeLogMessage(
+							"SYR device " + device.name + " (" + device.host +
+								") responded successfully, but its data could not be stored in the ioBroker object/state database: " +
+								(error instanceof Error ? error.message : String(error)),
+						),
+					);
+					device.persistenceFailureLogged = true;
+				}
 			}
-			if (!device.failureLogged) {
-				this.log.warn(
-					sanitizeLogMessage(
-						`Communication with SYR device at ${device.host} failed: ${error instanceof Error ? error.message : String(error)}`,
-					),
+
+			if (!wasConnected && !this.isUnloading()) {
+				this.log.info(
+					sanitizeLogMessage("Connected to SYR device " + device.name + " (" + apiResult.result.serialNumber + ")."),
 				);
-				device.failureLogged = true;
 			}
 		} finally {
 			if (!this.isUnloading()) {
 				device.timer = this.setTimeout(() => {
-					void this.pollDevice(configuredHost, device);
+					device.timer = undefined;
+					void this.startPoll(configuredHost, device);
 				}, this.config.pollInterval * 1_000);
 			}
 		}
 	}
 
 	/**
+	 * Performs only SYR API operations and validates the returned device identity.
+	 *
+	 * Database and ioBroker object/state operations deliberately live elsewhere so their failures
+	 * cannot incorrectly mark a reachable physical device as offline.
+	 *
+	 * @param device - Runtime state for the configured device.
+	 * @returns Parsed API response and its normalized ioBroker device ID.
+	 */
+	private async readDeviceFromApi(device: ManagedDevice): Promise<DeviceApiPollResult | undefined> {
+		if (device.admRequired && shouldRefreshSyrAdm(device.lastAdmSetAt, Date.now())) {
+			device.lastAdmSetAt = undefined;
+			device.admRequired = await device.client.setAdmMode();
+			if (this.isUnloading()) {
+				return undefined;
+			}
+			if (device.admRequired) {
+				device.lastAdmSetAt = Date.now();
+			}
+		}
+
+		const result = await device.client.getAll();
+		if (this.isUnloading()) {
+			return undefined;
+		}
+
+		const deviceId = result.serialNumber.replace(/[.\s]+/g, "_");
+		if (!/^[A-Za-z0-9_-]+$/.test(deviceId)) {
+			throw new Error("The device returned a serial number that cannot be used as an ioBroker object ID.");
+		}
+
+		if (device.supportsSleepManagement && !device.keepOnline && !this.isUnloading()) {
+			try {
+				await device.client.setSleepMode();
+				device.sleepFailureLogged = false;
+			} catch (sleepError) {
+				if (!this.isUnloading() && !device.sleepFailureLogged) {
+					this.log.warn(
+						sanitizeLogMessage(
+							"Could not send SYR device " + device.name + " to sleep: " +
+								(errorMessage(sleepError)),
+						),
+					);
+					device.sleepFailureLogged = true;
+				}
+			} finally {
+				// Sleeping may end ADM access; request it again before the next poll.
+				device.lastAdmSetAt = undefined;
+			}
+		}
+		return { result, deviceId };
+	}
+
+	/**
+	 * Marks an API failure without treating later database-write failures as communication errors.
+	 *
+	 * @param device - Runtime state for the configured device.
+	 * @param error - Error returned by the SYR API client.
+	 */
+	private async handleApiFailure(device: ManagedDevice, error: unknown): Promise<void> {
+		if (device.admRequired) {
+			device.lastAdmSetAt = undefined;
+		}
+		device.connected = false;
+		await this.updateInstanceConnectionStateSafely();
+
+		if (device.serialNumber) {
+			try {
+				await this.setStateChangedAndWait(device.serialNumber + ".info.unreachable", true);
+			} catch (stateError) {
+				this.log.error(
+					sanitizeLogMessage(
+						"Could not persist unreachable status for SYR device " + device.name + ": " + errorMessage(stateError),
+					),
+				);
+			}
+		}
+
+		if (!device.failureLogged) {
+			this.log.warn(
+				sanitizeLogMessage("Communication with SYR device at " + device.host + " failed: " + errorMessage(error)),
+			);
+			device.failureLogged = true;
+		}
+	}
+
+	/**
+	 * Creates or reconciles device objects, then stores the latest API values.
+	 *
+	 * @param device - Runtime state for the configured device.
+	 * @param apiResult - Validated result returned by the SYR API.
+	 */
+	private async persistDeviceReadResult(device: ManagedDevice, apiResult: DeviceApiPollResult): Promise<void> {
+		const deviceId = apiResult.deviceId;
+		await this.ensureManagedObject(
+			deviceId,
+			{
+				type: "device",
+				common: { name: device.name },
+				native: { host: device.host, manufacturer: "SYR", model: device.modelId },
+			},
+			DEVICE_COMMON_KEYS,
+			DEVICE_NATIVE_KEYS,
+		);
+		if (this.isUnloading()) {
+			return;
+		}
+
+		await this.ensureManagedObject(
+			deviceId + ".info",
+			{ type: "channel", common: { name: "Device information" }, native: {} },
+			CHANNEL_COMMON_KEYS,
+		);
+		if (this.isUnloading()) {
+			return;
+		}
+
+		await this.ensureManagedObject(
+			deviceId + ".info.unreachable",
+			createDeviceUnreachableStateObject(),
+			STATE_COMMON_KEYS,
+		);
+		if (this.isUnloading()) {
+			return;
+		}
+
+		await this.ensureManagedObject(
+			deviceId + ".info.serialNumber",
+			{
+				type: "state",
+				common: { name: "Serial number", type: "string", role: "text", read: true, write: false },
+				native: {},
+			},
+			STATE_COMMON_KEYS,
+		);
+		if (this.isUnloading()) {
+			return;
+		}
+
+		await this.ensureManagedObject(
+			deviceId + ".info.firmwareVersion",
+			{
+				type: "state",
+				common: { name: "Firmware version", type: "string", role: "text", read: true, write: false },
+				native: {},
+			},
+			STATE_COMMON_KEYS,
+		);
+		if (this.isUnloading()) {
+			return;
+		}
+
+		await this.setStateChangedAndWait(deviceId + ".info.unreachable", false);
+		if (this.isUnloading()) {
+			return;
+		}
+		await this.setStateChangedAndWait(deviceId + ".info.serialNumber", apiResult.result.serialNumber);
+		if (this.isUnloading()) {
+			return;
+		}
+		if (apiResult.result.firmwareVersion !== null) {
+			await this.setStateChangedAndWait(
+				deviceId + ".info.firmwareVersion",
+				apiResult.result.firmwareVersion,
+			);
+		}
+	}
+
+	/**
+	 * Creates a missing object or updates only fields explicitly managed by this adapter.
+	 *
+	 * Existing custom common metadata, unrelated native fields and all state values are preserved.
+	 *
+	 * @param id - Object ID relative to this adapter instance.
+	 * @param definition - Current object definition supplied by the adapter.
+	 * @param managedCommonKeys - Common metadata fields controlled by the adapter.
+	 * @param managedNativeKeys - Native metadata fields controlled by the adapter.
+	 */
+	private async ensureManagedObject(
+		id: string,
+		definition: ioBroker.SettableObject,
+		managedCommonKeys: readonly string[],
+		managedNativeKeys: readonly string[] = [],
+	): Promise<void> {
+		const existing = await this.getObjectAsync(id);
+		if (!existing) {
+			await this.setObjectNotExists(id, definition);
+			return;
+		}
+
+		if (existing.type !== definition.type) {
+			throw new Error("Object " + id + " exists with type " + existing.type + "; expected " + definition.type + ".");
+		}
+
+		const existingCommon = existing.common as unknown as Record<string, unknown>;
+		const existingNative =
+			typeof existing.native === "object" && existing.native !== null
+				? (existing.native as Record<string, unknown>)
+				: {};
+		const expectedCommon = definition.common as unknown as Record<string, unknown>;
+		const expectedNative =
+			typeof definition.native === "object" && definition.native !== null
+				? (definition.native as Record<string, unknown>)
+				: {};
+		const reconciled = reconcileObjectMetadata(
+			existingCommon,
+			existingNative,
+			expectedCommon,
+			expectedNative,
+			managedCommonKeys,
+			managedNativeKeys,
+		);
+		if (!reconciled.changed) {
+			return;
+		}
+
+		await this.setObject(id, {
+			...existing,
+			common: reconciled.common,
+			native: reconciled.native,
+		} as ioBroker.SettableObject);
+	}
+
+	/**
+	 * Waits for the configured per-device request interval and cancels the wait during unload.
+	 *
+	 * @param milliseconds - Remaining interval to wait.
+	 * @param signal - Device-client shutdown signal.
+	 * @returns Resolves after the delay or rejects when the client is aborted.
+	 */
+	private waitForRequestInterval(milliseconds: number, signal: AbortSignal): Promise<void> {
+		return new Promise((resolve, reject) => {
+			let timer: ioBroker.Timeout | undefined;
+			const cleanup = (): void => {
+				if (timer !== undefined) {
+					this.clearTimeout(timer);
+				}
+				signal.removeEventListener("abort", onAbort);
+			};
+			const onAbort = (): void => {
+				cleanup();
+				reject(signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" }));
+			};
+
+			if (signal.aborted) {
+				onAbort();
+				return;
+			}
+			signal.addEventListener("abort", onAbort, { once: true });
+			timer = this.setTimeout(() => {
+				timer = undefined;
+				signal.removeEventListener("abort", onAbort);
+				resolve();
+			}, milliseconds);
+		});
+	}
+
+	/**
 	 * Checks whether the adapter is being unloaded.
 	 *
-	 * The value can change while an asynchronous polling cycle is running.
-	 *
-	 * @returns True when polling must stop
+	 * @returns True when polling and database writes must stop.
 	 */
 	private isUnloading(): boolean {
 		return this.unloading;
 	}
 
 	/**
-	 * Writes a state only when its value has changed and waits for the database callback.
+	 * Writes a state only when its value has changed and rejects on database callback errors.
 	 *
-	 * @param id - State ID relative to this adapter instance
-	 * @param value - Acknowledged value to write
-	 * @returns Resolves after the state write callback has completed
+	 * @param id - State ID relative to this adapter instance.
+	 * @param value - Acknowledged value to write.
+	 * @returns Resolves after the state write callback has completed.
 	 */
 	private setStateChangedAndWait(id: string, value: ioBroker.StateValue): Promise<void> {
-		return new Promise(resolve => {
+		return new Promise((resolve, reject) => {
 			this.setStateChanged(id, value, true, error => {
 				if (error) {
-					this.log.warn(sanitizeLogMessage(`Failed to update state ${id}: ${error.message}`));
+					reject(error);
+				} else {
+					resolve();
 				}
-				resolve();
 			});
 		});
 	}
@@ -255,24 +512,52 @@ class Syrwater extends utils.Adapter {
 	}
 
 	/**
-	 * Stops all scheduled polling when the adapter instance is unloaded.
+	 * Persists aggregate connection state separately from API communication handling.
+	 */
+	private async updateInstanceConnectionStateSafely(): Promise<void> {
+		try {
+			await this.updateInstanceConnectionState();
+			this.connectionStateFailureLogged = false;
+		} catch (error) {
+			if (!this.connectionStateFailureLogged && !this.isUnloading()) {
+				this.log.error(
+					sanitizeLogMessage("Could not persist adapter connection state: " + errorMessage(error)),
+				);
+				this.connectionStateFailureLogged = true;
+			}
+		}
+	}
+
+	/**
+	 * Stops new polling, aborts active API requests and waits for every in-flight poll to settle.
 	 *
-	 * @param callback - ioBroker unload callback
+	 * @param callback - ioBroker unload callback.
 	 */
 	private onUnload(callback: () => void): void {
 		this.unloading = true;
-		try {
-			for (const device of this.managedDevices.values()) {
-				if (device.timer !== undefined) {
-					this.clearTimeout(device.timer);
-					device.timer = undefined;
-				}
+		for (const device of this.managedDevices.values()) {
+			if (device.timer !== undefined) {
+				this.clearTimeout(device.timer);
+				device.timer = undefined;
 			}
-			this.managedDevices.clear();
-		} finally {
-			callback();
+			device.client.abort();
 		}
+
+		void this.pollTasks.waitForAll().then(() => {
+			this.managedDevices.clear();
+			callback();
+		});
 	}
+}
+
+/**
+ * Converts an unknown error value into a loggable message.
+ *
+ * @param error - Error or other rejection value.
+ * @returns Human-readable error message.
+ */
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }
 
 if (require.main !== module) {
