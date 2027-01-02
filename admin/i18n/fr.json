@@ -1,5 +1,16 @@
 {
 	"syrwater adapter settings": "Paramètres d'adaptateur pour syrwater",
-	"option1": "option1",
-	"option2": "option2"
+	"SYR devices": "Appareils SYR",
+	"Configure SYR devices manually. Enter each device IP address and select its model. The serial number read from the device is used as its stable identity.": "Configurez manuellement les appareils SYR. Saisissez l’adresse IP de chaque appareil et sélectionnez son modèle. Le numéro de série lu sur l’appareil sert d’identifiant stable.",
+	"Name": "Nom",
+	"IP address": "Adresse IP",
+	"Model": "Modèle",
+	"Enter a valid IPv4 or IPv6 address.": "Saisissez une adresse IPv4 ou IPv6 valide.",
+	"Select a SYR device model.": "Sélectionnez un modèle d’appareil SYR.",
+	"HTTP timeout": "Délai d’attente HTTP",
+	"Maximum time to wait for a response from one SYR device.": "Durée maximale d’attente d’une réponse de l’appareil SYR.",
+	"HTTP timeout must be an integer between 1 and 60 seconds.": "Le délai HTTP doit être un nombre entier compris entre 1 et 60 secondes.",
+	"Polling interval": "Intervalle d’interrogation",
+	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Délai entre deux cycles d’interrogation terminés pour chaque appareil. Minimum : 10 secondes.",
+	"Polling interval must be an integer between 10 and 86400 seconds.": "L’intervalle d’interrogation doit être un nombre entier compris entre 10 et 86400 secondes."
 }
