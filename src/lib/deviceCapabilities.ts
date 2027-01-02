@@ -101,7 +101,7 @@ export const SYR_DEVICE_MODELS = {
 		name: "TRIO Lock",
 		apiPath: "trio",
 		needsAdmForProtectedValues: false,
-		bulkRead: "unverified",
+		bulkRead: "supported",
 		minimumFirmware: "2.24",
 		features: LEAK_PROTECTION_FEATURES,
 	},
