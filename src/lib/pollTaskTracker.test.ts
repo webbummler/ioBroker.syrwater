@@ -6,9 +6,11 @@ describe("PollTaskTracker", () => {
 	it("waits until all tracked tasks have settled", async () => {
 		const tracker = new PollTaskTracker();
 		let finish!: () => void;
-		void tracker.track(new Promise<void>(resolve => {
-			finish = resolve;
-		}));
+		void tracker.track(
+			new Promise<void>(resolve => {
+				finish = resolve;
+			}),
+		);
 		let completed = false;
 		const waiting = tracker.waitForAll().then(() => {
 			completed = true;
@@ -24,9 +26,11 @@ describe("PollTaskTracker", () => {
 		const tracker = new PollTaskTracker();
 		let finishFirst!: () => void;
 		let finishSecond!: () => void;
-		void tracker.track(new Promise<void>(resolve => {
-			finishFirst = resolve;
-		}));
+		void tracker.track(
+			new Promise<void>(resolve => {
+				finishFirst = resolve;
+			}),
+		);
 		let completed = false;
 		const waiting = tracker.waitForAll().then(() => {
 			completed = true;

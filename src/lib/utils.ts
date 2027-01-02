@@ -7,7 +7,12 @@
  * @returns The original Error reason or a standard AbortError.
  */
 export function getAbortError(signal: AbortSignal): Error {
-	return signal.reason instanceof Error ? signal.reason : new Error("The operation was aborted.");
+	if (signal.reason instanceof Error) {
+		return signal.reason;
+	}
+	const error = new Error("The operation was aborted.");
+	error.name = "AbortError";
+	return error;
 }
 
 /** Options for validating a finite number. */

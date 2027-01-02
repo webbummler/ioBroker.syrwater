@@ -196,12 +196,17 @@ class Syrwater extends utils.Adapter {
 				return;
 			}
 			device.identityConflictLogged = false;
+			const previousDeviceId = device.serialNumber;
 			device.serialNumber = apiResult.deviceId;
+			if (previousDeviceId && previousDeviceId !== apiResult.deviceId && !this.isUnloading()) {
+				await this.markPreviousIdentityUnreachable(previousDeviceId);
+			}
 
 			try {
 				await this.persistDeviceReadResult(device, apiResult);
 				device.persistenceFailureLogged = false;
 			} catch (error) {
+				device.objectsInitializedFor = undefined;
 				if (!this.isUnloading() && !device.persistenceFailureLogged) {
 					this.log.error(
 						sanitizeLogMessage(
@@ -313,6 +318,30 @@ class Syrwater extends utils.Adapter {
 	}
 
 	/**
+	 * Marks the previously registered device tree unreachable after a host reports a different serial number.
+	 *
+	 * @param previousDeviceId - Previous normalized serial-number-based object ID.
+	 */
+	private async markPreviousIdentityUnreachable(previousDeviceId: string): Promise<void> {
+		const stateId = `${previousDeviceId}.info.unreachable`;
+		try {
+			const stateObject = await this.getObjectAsync(stateId);
+			if (this.isUnloading() || !stateObject) {
+				return;
+			}
+			await this.setStateChangedAndWait(stateId, true);
+		} catch (error) {
+			if (!this.isUnloading()) {
+				this.log.error(
+					sanitizeLogMessage(
+						`Could not mark the previous SYR device tree ${previousDeviceId} as unreachable: ${errorMessage(error)}`,
+					),
+				);
+			}
+		}
+	}
+
+	/**
 	 * Creates or reconciles device objects, then stores the latest API values.
 	 *
 	 * @param device - Runtime state for the configured device.
@@ -396,6 +425,7 @@ class Syrwater extends utils.Adapter {
 			);
 		}
 	}
+
 	/**
 	 * Creates a missing object or updates only fields explicitly managed by this adapter.
 	 *
@@ -484,6 +514,7 @@ class Syrwater extends utils.Adapter {
 			}, milliseconds);
 		});
 	}
+
 	/**
 	 * Checks whether the adapter is being unloaded.
 	 *

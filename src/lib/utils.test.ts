@@ -66,7 +66,9 @@ describe("getAbortError", () => {
 
 		const reasonController = new AbortController();
 		reasonController.abort("cancelled");
-		assert.ok(getAbortError(reasonController.signal) instanceof Error);
-		assert.equal(getAbortError(reasonController.signal).message, "The operation was aborted.");
+		const abortError = getAbortError(reasonController.signal);
+		assert.ok(abortError instanceof Error);
+		assert.equal(abortError.name, "AbortError");
+		assert.equal(abortError.message, "The operation was aborted.");
 	});
 });

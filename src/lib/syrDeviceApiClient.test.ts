@@ -14,19 +14,19 @@ describe("SyrDeviceApiClient", () => {
 		let maximumActive = 0;
 		const createClient = (host: string): SyrDeviceApiClient =>
 			new SyrDeviceApiClient({
-			host,
-			apiPath: "trio",
-			timeoutMs: 5_000,
-			minimumRequestIntervalMs: 0,
-			requestLimiter: limiter,
-			fetchImplementation: async () => {
-				active++;
-				maximumActive = Math.max(maximumActive, active);
-				await new Promise(resolve => setTimeout(resolve, 5));
-				active--;
-				return new Response(JSON.stringify({ getSRN: host, getVER: "1" }));
-			},
-		});
+				host,
+				apiPath: "trio",
+				timeoutMs: 5_000,
+				minimumRequestIntervalMs: 0,
+				requestLimiter: limiter,
+				fetchImplementation: async () => {
+					active++;
+					maximumActive = Math.max(maximumActive, active);
+					await new Promise(resolve => setTimeout(resolve, 5));
+					active--;
+					return new Response(JSON.stringify({ getSRN: host, getVER: "1" }));
+				},
+			});
 		const clients = Array.from({ length: 6 }, (_, index) => createClient(`syr-${index}.local`));
 		await Promise.all(clients.map(client => client.getAll()));
 		assert.equal(maximumActive, 2);
@@ -277,12 +277,13 @@ describe("SyrDeviceApiClient", () => {
 				return Promise.resolve(new Response(JSON.stringify({ getSRN: "second", getVER: "1" })));
 			},
 		});
-		const firstRequest = firstClient.getAll();
-		const secondRequest = secondClient.getAll();
+		const blockingRequest = firstClient.getAll();
+		const firstDeviceRequest = secondClient.getAll();
+		const secondDeviceRequest = secondClient.getAll();
 		await Promise.resolve();
 		finishFirst();
-		await Promise.all([firstRequest, secondRequest]);
-		assert.deepEqual(startTimes, [5_000]);
+		await Promise.all([blockingRequest, firstDeviceRequest, secondDeviceRequest]);
+		assert.deepEqual(startTimes, [5_000, 7_000]);
 	});
 
 	it("uses a device-specific request interval", async () => {
