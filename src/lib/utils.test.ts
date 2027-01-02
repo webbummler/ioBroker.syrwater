@@ -4,7 +4,10 @@ import { sanitizeLogMessage } from "./utils";
 
 describe("sanitizeLogMessage", () => {
 	it("replaces control characters and line separators", () => {
-		assert.equal(sanitizeLogMessage("first\\r\\nsecond\\u0085third\\u2028fourth"), "first second third fourth");
+		assert.equal(
+			sanitizeLogMessage("first\r\nsecond\u0085third\u2028fourth"),
+			"first second third fourth",
+		);
 	});
 
 	it("limits the output length without splitting Unicode characters", () => {
