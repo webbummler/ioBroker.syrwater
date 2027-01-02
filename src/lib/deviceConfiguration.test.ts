@@ -16,7 +16,12 @@ describe("deviceConfiguration", () => {
 		const modelSetting = (adminConfig.items.devices.items as { attr: string; default?: string }[]).find(
 			item => item.attr === "model",
 		);
+		const keepOnlineSetting = (
+			adminConfig.items.devices.items as { attr: string; default?: boolean; type?: string }[]
+		).find(item => item.attr === "keepOnline");
 		assert.equal(modelSetting?.default, "");
+		assert.equal(keepOnlineSetting?.type, "checkbox");
+		assert.equal(keepOnlineSetting?.default, false);
 	});
 
 	it("keeps the Admin host validator aligned with runtime validation", () => {
@@ -49,6 +54,23 @@ describe("deviceConfiguration", () => {
 			}),
 			[],
 		);
+	});
+
+	it("accepts an optional per-device keep-online setting", () => {
+		assert.deepEqual(
+			validateSyrAdapterConfig({
+				devices: [{ host: "192.0.2.10", model: "safeFloorConnect", keepOnline: true }],
+				apiTimeout: 5,
+				pollInterval: 60,
+			}),
+			[],
+		);
+		const errors = validateSyrAdapterConfig({
+			devices: [{ host: "192.0.2.10", model: "safeFloorConnect", keepOnline: "yes" }],
+			apiTimeout: 5,
+			pollInterval: 60,
+		});
+		assert.ok(errors.some(error => error.includes("keep online")));
 	});
 
 	it("accepts hostnames", () => {
