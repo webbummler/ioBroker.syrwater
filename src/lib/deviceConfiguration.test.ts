@@ -19,7 +19,7 @@ describe("deviceConfiguration", () => {
 		const keepOnlineSetting = (
 			adminConfig.items.devices.items as { attr: string; default?: boolean; type?: string }[]
 		).find(item => item.attr === "keepOnline");
-		assert.equal(modelSetting?.default, "");
+		assert.equal(modelSetting.default, "");
 		assert.equal(keepOnlineSetting?.type, "checkbox");
 		assert.equal(keepOnlineSetting?.default, false);
 	});
