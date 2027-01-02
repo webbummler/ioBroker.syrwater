@@ -1,5 +1,21 @@
 {
 	"syrwater adapter settings": "syrwater的适配器设置",
-	"option1": "选项1",
-	"option2": "选项2"
+	"SYR devices": "SYR 设备",
+	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "手动配置 SYR 设备。为每台设备输入 IPv4 地址或主机名，并选择其型号。从设备读取的序列号将用作稳定的设备标识。",
+	"Name": "名称",
+	"IP address or hostname": "IP 地址或主机名",
+	"Model": "型号",
+	"Enter a valid IPv4 address or hostname.": "请输入有效的 IPv4 地址或主机名。",
+	"Select a SYR device model.": "请选择 SYR 设备型号。",
+	"HTTP timeout": "HTTP 超时",
+	"Maximum time to wait for a response from one SYR device.": "等待 SYR 设备响应的最长时间。",
+	"HTTP timeout must be an integer between 1 and 60 seconds.": "HTTP 超时必须是 1 到 60 秒之间的整数。",
+	"Polling interval": "轮询间隔",
+	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "每台设备完成一次轮询后到下一次轮询的间隔，最短为 10 秒。",
+	"Polling interval must be an integer between 10 and 86400 seconds.": "轮询间隔必须是 10 到 86400 秒之间的整数。",
+	"Minimum API request interval": "API 请求最小间隔",
+	"Minimum time between the starts of consecutive API requests to this device.": "向此设备发送连续 API 请求的启动时间之间的最小间隔。",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "API 请求最小间隔必须是 1 到 60 秒之间的整数。",
+	"Keep online": "保持在线",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "仅适用于支持休眠管理的型号。关闭此选项后，支持该功能的设备将在每次成功轮询后进入休眠状态。"
 }

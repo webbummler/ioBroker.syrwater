@@ -1,5 +1,21 @@
 {
 	"syrwater adapter settings": "Adapterinstellingen voor syrwater",
-	"option1": "optie1",
-	"option2": "optie2"
+	"SYR devices": "SYR-apparaten",
+	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "Configureer SYR-apparaten handmatig. Voer voor elk apparaat een IPv4-adres of hostnaam in en selecteer het model. Het uitgelezen serienummer wordt gebruikt als vaste apparaatidentiteit.",
+	"Name": "Naam",
+	"IP address or hostname": "IP-adres of hostnaam",
+	"Model": "Model",
+	"Enter a valid IPv4 address or hostname.": "Voer een geldig IPv4-adres of een geldige hostnaam in.",
+	"Select a SYR device model.": "Selecteer een SYR-apparaatmodel.",
+	"HTTP timeout": "HTTP-time-out",
+	"Maximum time to wait for a response from one SYR device.": "Maximale wachttijd op een antwoord van het SYR-apparaat.",
+	"HTTP timeout must be an integer between 1 and 60 seconds.": "De HTTP-time-out moet een geheel getal tussen 1 en 60 seconden zijn.",
+	"Polling interval": "Pollinginterval",
+	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Tijd tussen afgeronde pollingcycli per apparaat. Minimaal 10 seconden.",
+	"Polling interval must be an integer between 10 and 86400 seconds.": "Het pollinginterval moet een geheel getal tussen 10 en 86400 seconden zijn.",
+	"Minimum API request interval": "Minimale interval tussen API-verzoeken",
+	"Minimum time between the starts of consecutive API requests to this device.": "Minimale tijd tussen het starten van opeenvolgende API-verzoeken naar dit apparaat.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "Het minimale interval tussen API-verzoeken moet een geheel getal tussen 1 en 60 seconden zijn.",
+	"Keep online": "Online houden",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Geldt alleen voor modellen met slaapbeheer. Als deze optie is uitgeschakeld, gaan ondersteunde apparaten na elke geslaagde uitlezing in de slaapstand."
 }

@@ -1,5 +1,21 @@
 {
 	"syrwater adapter settings": "Paramètres d'adaptateur pour syrwater",
-	"option1": "option1",
-	"option2": "option2"
+	"SYR devices": "Appareils SYR",
+	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "Configurez manuellement les appareils SYR. Saisissez une adresse IPv4 ou un nom d’hôte pour chaque appareil et sélectionnez son modèle. Le numéro de série lu sur l’appareil sert d’identifiant stable.",
+	"Name": "Nom",
+	"IP address or hostname": "Adresse IP ou nom d’hôte",
+	"Model": "Modèle",
+	"Enter a valid IPv4 address or hostname.": "Saisissez une adresse IPv4 ou un nom d’hôte valide.",
+	"Select a SYR device model.": "Sélectionnez un modèle d’appareil SYR.",
+	"HTTP timeout": "Délai d’attente HTTP",
+	"Maximum time to wait for a response from one SYR device.": "Durée maximale d’attente d’une réponse de l’appareil SYR.",
+	"HTTP timeout must be an integer between 1 and 60 seconds.": "Le délai HTTP doit être un nombre entier compris entre 1 et 60 secondes.",
+	"Polling interval": "Intervalle d’interrogation",
+	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Délai entre deux cycles d’interrogation terminés pour chaque appareil. Minimum : 10 secondes.",
+	"Polling interval must be an integer between 10 and 86400 seconds.": "L’intervalle d’interrogation doit être un nombre entier compris entre 10 et 86400 secondes.",
+	"Minimum API request interval": "Intervalle minimal entre les requêtes API",
+	"Minimum time between the starts of consecutive API requests to this device.": "Durée minimale entre le début de deux requêtes API consécutives vers cet appareil.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "L’intervalle minimal entre les requêtes API doit être un nombre entier compris entre 1 et 60 secondes.",
+	"Keep online": "Garder en ligne",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "S'applique uniquement aux modèles prenant en charge le mode veille. Si cette option est désactivée, les appareils compatibles passent en veille après chaque interrogation réussie."
 }

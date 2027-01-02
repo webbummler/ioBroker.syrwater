@@ -1,5 +1,21 @@
 {
 	"syrwater adapter settings": "Налаштування адаптера для syrwater",
-	"option1": "варіант1",
-	"option2": "варіант2"
+	"SYR devices": "Пристрої SYR",
+	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "Налаштуйте пристрої SYR вручну. Введіть IPv4-адресу або ім’я хоста кожного пристрою та виберіть модель. Зчитаний серійний номер використовується як незмінний ідентифікатор пристрою.",
+	"Name": "Назва",
+	"IP address or hostname": "IP-адреса або ім’я хоста",
+	"Model": "Модель",
+	"Enter a valid IPv4 address or hostname.": "Введіть правильну IPv4-адресу або ім’я хоста.",
+	"Select a SYR device model.": "Виберіть модель пристрою SYR.",
+	"HTTP timeout": "Тайм-аут HTTP",
+	"Maximum time to wait for a response from one SYR device.": "Максимальний час очікування відповіді від пристрою SYR.",
+	"HTTP timeout must be an integer between 1 and 60 seconds.": "Тайм-аут HTTP має бути цілим числом від 1 до 60 секунд.",
+	"Polling interval": "Інтервал опитування",
+	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Інтервал між завершеними циклами опитування кожного пристрою. Мінімум — 10 секунд.",
+	"Polling interval must be an integer between 10 and 86400 seconds.": "Інтервал опитування має бути цілим числом від 10 до 86400 секунд.",
+	"Minimum API request interval": "Мінімальний інтервал між запитами API",
+	"Minimum time between the starts of consecutive API requests to this device.": "Мінімальний час між початком послідовних запитів API до цього пристрою.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "Мінімальний інтервал між запитами API має бути цілим числом від 1 до 60 секунд.",
+	"Keep online": "Залишати в мережі",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Застосовується лише до моделей із підтримкою режиму сну. Якщо параметр вимкнено, підтримувані пристрої переходять у режим сну після кожного успішного опитування."
 }

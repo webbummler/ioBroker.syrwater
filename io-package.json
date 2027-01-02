@@ -86,8 +86,22 @@
 	},
 	"native": {
 		"apiTimeout": 5,
-		"pollInterval": 60
+		"pollInterval": 60,
+		"devices": []
 	},
 	"objects": [],
-	"instanceObjects": []
+	"instanceObjects": [
+		{
+			"_id": "info.connection",
+			"type": "state",
+			"common": {
+				"name": "Connection",
+				"type": "boolean",
+				"role": "indicator.connected",
+				"read": true,
+				"write": false
+			},
+			"native": {}
+		}
+	]
 }

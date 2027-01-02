@@ -1,5 +1,21 @@
 {
 	"syrwater adapter settings": "Adaptereinstellungen für syrwater",
-	"option1": "Option1",
-	"option2": "Option2"
+	"SYR devices": "SYR-Geräte",
+	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "Konfiguriere SYR-Geräte manuell. Gib für jedes Gerät eine IPv4-Adresse oder einen Hostnamen ein und wähle das Modell aus. Die ausgelesene Seriennummer dient als stabile Geräte-ID.",
+	"Name": "Name",
+	"IP address or hostname": "IP-Adresse oder Hostname",
+	"Model": "Modell",
+	"Enter a valid IPv4 address or hostname.": "Gib eine gültige IPv4-Adresse oder einen Hostnamen ein.",
+	"Select a SYR device model.": "Wähle ein SYR-Gerätemodell aus.",
+	"HTTP timeout": "HTTP-Timeout",
+	"Maximum time to wait for a response from one SYR device.": "Maximale Wartezeit auf eine Antwort des SYR-Gerätes.",
+	"HTTP timeout must be an integer between 1 and 60 seconds.": "Der HTTP-Timeout muss eine ganze Zahl zwischen 1 und 60 Sekunden sein.",
+	"Polling interval": "Polling-Intervall",
+	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Abstand zwischen abgeschlossenen Abfragezyklen je Gerät. Mindestens 10 Sekunden.",
+	"Polling interval must be an integer between 10 and 86400 seconds.": "Das Polling-Intervall muss eine ganze Zahl zwischen 10 und 86400 Sekunden sein.",
+	"Minimum API request interval": "Mindestabstand zwischen API-Anfragen",
+	"Minimum time between the starts of consecutive API requests to this device.": "Mindestabstand zwischen dem Start aufeinanderfolgender API-Anfragen an dieses Gerät.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "Der Mindestabstand zwischen API-Anfragen muss eine ganze Zahl zwischen 1 und 60 Sekunden sein.",
+	"Keep online": "Online halten",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Gilt nur für Modelle mit Schlafmodus. Wenn deaktiviert, werden diese Geräte nach jeder erfolgreichen Abfrage in den Schlafmodus versetzt."
 }

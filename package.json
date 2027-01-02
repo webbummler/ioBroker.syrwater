@@ -81,15 +81,16 @@
     "extension": [
       ".ts"
     ],
-    "require": [
-      "ts-node/register"
-    ],
     "reporter": [
-      "text-summary",
+      "text",
       "html"
     ],
     "sourceMap": true,
-    "instrument": true
+    "instrument": true,
+    "require": [
+      "ts-node/register"
+    ],
+    "all": true
   },
   "bugs": {
     "url": "https://github.com/webbummler/ioBroker.syrwater/issues"

@@ -1,24 +1,45 @@
-/**
- * This is a dummy TypeScript test file using mocha and the assert module of Node.js
- *
- * It's automatically excluded from npm and its build output is excluded from both git and npm.
- * It is advised to test all your modules with accompanying *.test.ts-files
- */
-
 import assert from "node:assert/strict";
-// import { functionToTest } from "./moduleToTest";
+import { describe, it } from "mocha";
+import { SyrDeviceIdentityRegistry } from "./lib/deviceIdentityRegistry";
+import { PollTaskTracker } from "./lib/pollTaskTracker";
+import { SyrDeviceRequestLimiter } from "./lib/syrDeviceRequestLimiter";
 
-describe("module to test => function to test", () => {
-	// initializing logic
-	const expected = 5;
-
-	it(`should return ${expected}`, () => {
-		const result = 5;
-		// assign result a value from functionToTest
-		assert.equal(result, expected);
-		// compare objects and arrays with assert.deepEqual(),
-		// check promises with `await assert.rejects()` or `await assert.doesNotReject()`
+describe("SYR runtime foundation", () => {
+	it("rejects a second host attempting to claim an existing serial number", () => {
+		const registry = new SyrDeviceIdentityRegistry();
+		assert.equal(registry.register("syr-one.local", "SRN-001").accepted, true);
+		assert.equal(registry.register("syr-two.local", "SRN-001").accepted, false);
 	});
-	// ... more tests => it
+
+	it("waits for tracked polls to settle before shutdown continues", async () => {
+		const tracker = new PollTaskTracker();
+		let finish!: () => void;
+		void tracker.track(
+			new Promise<void>(resolve => {
+				finish = resolve;
+			}),
+		);
+		let shutdownReady = false;
+		const shutdown = tracker.waitForAll().then(() => {
+			shutdownReady = true;
+		});
+		await Promise.resolve();
+		assert.equal(shutdownReady, false);
+		finish();
+		await shutdown;
+		assert.equal(shutdownReady, true);
+	});
+
+	it("serializes request admission at the configured global limit", async () => {
+		const limiter = new SyrDeviceRequestLimiter(1);
+		let active = 0;
+		const operation = (): Promise<void> =>
+			limiter.runExclusive(async () => {
+				active++;
+				await new Promise(resolve => setTimeout(resolve, 1));
+				active--;
+			});
+		await Promise.all([operation(), operation(), operation()]);
+		assert.equal(active, 0);
+	});
 });
-// ... more test suites => describe
