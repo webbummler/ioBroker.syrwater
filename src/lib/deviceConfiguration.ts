@@ -1,4 +1,7 @@
 import { isSyrDeviceModelId, type SyrDeviceModelId } from "./deviceCapabilities";
+import { isValidDeviceHost, isValidNumber, SYR_DEVICE_HOST_REGEX } from "./utils";
+
+export { SYR_DEVICE_HOST_REGEX };
 
 /** Default minimum time between API request starts for one device, in seconds. */
 export const DEFAULT_API_REQUEST_INTERVAL_SECONDS = 2;
@@ -8,9 +11,6 @@ export const DEFAULT_API_REQUEST_INTERVAL_MS = DEFAULT_API_REQUEST_INTERVAL_SECO
 export const MIN_API_REQUEST_INTERVAL_SECONDS = 1;
 /** Maximum configurable API request interval in seconds. */
 export const MAX_API_REQUEST_INTERVAL_SECONDS = 60;
-
-/** Regular expression for the IPv4 address or hostname format accepted by Admin. */
-export const SYR_DEVICE_HOST_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/;
 
 /** Minimum allowed HTTP timeout in seconds. */
 export const MIN_API_TIMEOUT_SECONDS = 1;
@@ -71,7 +71,7 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 			}
 
 			const host = typeof device.host === "string" ? device.host.trim() : "";
-			if (!host || !SYR_DEVICE_HOST_REGEX.test(host)) {
+			if (!isValidDeviceHost(host)) {
 				errors.push(`Device entry ${index + 1}: a valid IPv4 address or hostname is required.`);
 			} else {
 				const normalizedHost = host.toLowerCase();
@@ -91,11 +91,11 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 
 			if (
 				device.minimumRequestInterval !== undefined &&
-				!isIntegerInRange(
-					device.minimumRequestInterval,
-					MIN_API_REQUEST_INTERVAL_SECONDS,
-					MAX_API_REQUEST_INTERVAL_SECONDS,
-				)
+				!isValidNumber(device.minimumRequestInterval, {
+					integer: true,
+					min: MIN_API_REQUEST_INTERVAL_SECONDS,
+					max: MAX_API_REQUEST_INTERVAL_SECONDS,
+				})
 			) {
 				errors.push(
 					`Device entry ${index + 1}: minimum API request interval must be an integer between ${MIN_API_REQUEST_INTERVAL_SECONDS} and ${MAX_API_REQUEST_INTERVAL_SECONDS} seconds.`,
@@ -108,13 +108,25 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 		});
 	}
 
-	if (!isIntegerInRange(value.apiTimeout, MIN_API_TIMEOUT_SECONDS, MAX_API_TIMEOUT_SECONDS)) {
+	if (
+		!isValidNumber(value.apiTimeout, {
+			integer: true,
+			min: MIN_API_TIMEOUT_SECONDS,
+			max: MAX_API_TIMEOUT_SECONDS,
+		})
+	) {
 		errors.push(
 			`HTTP timeout must be an integer between ${MIN_API_TIMEOUT_SECONDS} and ${MAX_API_TIMEOUT_SECONDS} seconds.`,
 		);
 	}
 
-	if (!isIntegerInRange(value.pollInterval, MIN_POLL_INTERVAL_SECONDS, MAX_POLL_INTERVAL_SECONDS)) {
+	if (
+		!isValidNumber(value.pollInterval, {
+			integer: true,
+			min: MIN_POLL_INTERVAL_SECONDS,
+			max: MAX_POLL_INTERVAL_SECONDS,
+		})
+	) {
 		errors.push(
 			`Polling interval must be an integer between ${MIN_POLL_INTERVAL_SECONDS} and ${MAX_POLL_INTERVAL_SECONDS} seconds.`,
 		);
@@ -133,14 +145,3 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Checks whether a number is an integer inside an inclusive range.
- *
- * @param value - Value to check
- * @param min - Inclusive minimum
- * @param max - Inclusive maximum
- * @returns True when the value is valid
- */
-function isIntegerInRange(value: unknown, min: number, max: number): value is number {
-	return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-}
