@@ -13,5 +13,7 @@
 	"Polling interval": "Polling interval",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Delay between completed polling cycles for each device. The minimum is 10 seconds.",
 	"Polling interval must be an integer between 10 and 86400 seconds.": "Polling interval must be an integer between 10 and 86400 seconds.",
-	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity."
+	"Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.": "Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.",
+	"Keep online": "Keep online",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll."
 }
