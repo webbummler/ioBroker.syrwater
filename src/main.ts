@@ -15,7 +15,7 @@ import { SyrDeviceIdentityRegistry } from "./lib/deviceIdentityRegistry";
 import { reconcileObjectMetadata } from "./lib/objectMetadata";
 import { PollTaskTracker } from "./lib/pollTaskTracker";
 import { SyrDeviceRequestLimiter } from "./lib/syrDeviceRequestLimiter";
-import { sanitizeLogMessage } from "./lib/utils";
+import { getAbortError, sanitizeLogMessage } from "./lib/utils";
 
 interface ManagedDevice {
 	readonly client: SyrDeviceApiClient;
@@ -44,7 +44,19 @@ interface DeviceApiPollResult {
 const DEVICE_COMMON_KEYS = ["name"] as const;
 const DEVICE_NATIVE_KEYS = ["host", "manufacturer", "model"] as const;
 const CHANNEL_COMMON_KEYS = ["name"] as const;
-const STATE_COMMON_KEYS = ["name", "type", "role", "read", "write", "unit", "min", "max", "step", "states", "def"] as const;
+const STATE_COMMON_KEYS = [
+	"name",
+	"type",
+	"role",
+	"read",
+	"write",
+	"unit",
+	"min",
+	"max",
+	"step",
+	"states",
+	"def",
+] as const;
 
 /** ioBroker adapter for SYR water devices using their local HTTP API. */
 class Syrwater extends utils.Adapter {
@@ -131,8 +143,7 @@ class Syrwater extends utils.Adapter {
 			this.pollDevice(configuredHost, device).catch(error => {
 				this.log.error(
 					sanitizeLogMessage(
-						"Unexpected polling error for SYR device " + device.name + " (" + device.host + "): " +
-							(error instanceof Error ? error.message : String(error)),
+						`Unexpected polling error for SYR device ${device.name} (${device.host}): ${errorMessage(error)}`,
 					),
 				);
 			}),
@@ -178,9 +189,7 @@ class Syrwater extends utils.Adapter {
 			if (!registration.accepted) {
 				if (!device.identityConflictLogged) {
 					this.log.error(
-						"SYR device at " + device.host + " reported serial number " + apiResult.result.serialNumber +
-							", but that identity is already owned by " + registration.ownerHost +
-							". Refusing to write to the shared device tree.",
+						`SYR device at ${device.host} reported serial number ${apiResult.result.serialNumber}, but that identity is already owned by ${registration.ownerHost}. Refusing to write to the shared device tree.`,
 					);
 					device.identityConflictLogged = true;
 				}
@@ -196,9 +205,7 @@ class Syrwater extends utils.Adapter {
 				if (!this.isUnloading() && !device.persistenceFailureLogged) {
 					this.log.error(
 						sanitizeLogMessage(
-							"SYR device " + device.name + " (" + device.host +
-								") responded successfully, but its data could not be stored in the ioBroker object/state database: " +
-								(error instanceof Error ? error.message : String(error)),
+							`SYR device ${device.name} (${device.host}) responded successfully, but its data could not be stored in the ioBroker object/state database: ${errorMessage(error)}`,
 						),
 					);
 					device.persistenceFailureLogged = true;
@@ -207,7 +214,7 @@ class Syrwater extends utils.Adapter {
 
 			if (!wasConnected && !this.isUnloading()) {
 				this.log.info(
-					sanitizeLogMessage("Connected to SYR device " + device.name + " (" + apiResult.result.serialNumber + ")."),
+					sanitizeLogMessage(`Connected to SYR device ${device.name} (${apiResult.result.serialNumber}).`),
 				);
 			}
 		} finally {
@@ -259,8 +266,7 @@ class Syrwater extends utils.Adapter {
 				if (!this.isUnloading() && !device.sleepFailureLogged) {
 					this.log.warn(
 						sanitizeLogMessage(
-							"Could not send SYR device " + device.name + " to sleep: " +
-								(errorMessage(sleepError)),
+							`Could not send SYR device ${device.name} to sleep: ${errorMessage(sleepError)}`,
 						),
 					);
 					device.sleepFailureLogged = true;
@@ -288,11 +294,11 @@ class Syrwater extends utils.Adapter {
 
 		if (device.serialNumber) {
 			try {
-				await this.setStateChangedAndWait(device.serialNumber + ".info.unreachable", true);
+				await this.setStateChangedAndWait(`${device.serialNumber}.info.unreachable`, true);
 			} catch (stateError) {
 				this.log.error(
 					sanitizeLogMessage(
-						"Could not persist unreachable status for SYR device " + device.name + ": " + errorMessage(stateError),
+						`Could not persist unreachable status for SYR device ${device.name}: ${errorMessage(stateError)}`,
 					),
 				);
 			}
@@ -300,7 +306,7 @@ class Syrwater extends utils.Adapter {
 
 		if (!device.failureLogged) {
 			this.log.warn(
-				sanitizeLogMessage("Communication with SYR device at " + device.host + " failed: " + errorMessage(error)),
+				sanitizeLogMessage(`Communication with SYR device at ${device.host} failed: ${errorMessage(error)}`),
 			);
 			device.failureLogged = true;
 		}
@@ -330,38 +336,38 @@ class Syrwater extends utils.Adapter {
 			}
 
 			await this.ensureManagedObject(
-			deviceId + ".info",
-			{ type: "channel", common: { name: "Device information" }, native: {} },
-			CHANNEL_COMMON_KEYS,
-		);
-		if (this.isUnloading()) {
-			return;
-		}
-
-		await this.ensureManagedObject(
-			deviceId + ".info.unreachable",
-			createDeviceUnreachableStateObject(),
-			STATE_COMMON_KEYS,
-		);
-		if (this.isUnloading()) {
-			return;
-		}
-
-		await this.ensureManagedObject(
-			deviceId + ".info.serialNumber",
-			{
-				type: "state",
-				common: { name: "Serial number", type: "string", role: "text", read: true, write: false },
-				native: {},
-			},
-			STATE_COMMON_KEYS,
-		);
-		if (this.isUnloading()) {
-			return;
-		}
+				`${deviceId}.info`,
+				{ type: "channel", common: { name: "Device information" }, native: {} },
+				CHANNEL_COMMON_KEYS,
+			);
+			if (this.isUnloading()) {
+				return;
+			}
 
 			await this.ensureManagedObject(
-				deviceId + ".info.firmwareVersion",
+				`${deviceId}.info.unreachable`,
+				createDeviceUnreachableStateObject(),
+				STATE_COMMON_KEYS,
+			);
+			if (this.isUnloading()) {
+				return;
+			}
+
+			await this.ensureManagedObject(
+				`${deviceId}.info.serialNumber`,
+				{
+					type: "state",
+					common: { name: "Serial number", type: "string", role: "text", read: true, write: false },
+					native: {},
+				},
+				STATE_COMMON_KEYS,
+			);
+			if (this.isUnloading()) {
+				return;
+			}
+
+			await this.ensureManagedObject(
+				`${deviceId}.info.firmwareVersion`,
 				{
 					type: "state",
 					common: { name: "Firmware version", type: "string", role: "text", read: true, write: false },
@@ -375,22 +381,21 @@ class Syrwater extends utils.Adapter {
 			device.objectsInitializedFor = deviceId;
 		}
 
-		await this.setStateChangedAndWait(deviceId + ".info.unreachable", false);
+		await this.setStateChangedAndWait(`${deviceId}.info.unreachable`, false);
 		if (this.isUnloading()) {
 			return;
 		}
-		await this.setStateChangedAndWait(deviceId + ".info.serialNumber", apiResult.result.serialNumber);
+		await this.setStateChangedAndWait(`${deviceId}.info.serialNumber`, apiResult.result.serialNumber);
 		if (this.isUnloading()) {
 			return;
 		}
 		if (apiResult.result.firmwareVersion !== null) {
 			await this.setStateChangedAndWait(
-				deviceId + ".info.firmwareVersion",
+				`${deviceId}.info.firmwareVersion`,
 				apiResult.result.firmwareVersion,
 			);
 		}
 	}
-
 	/**
 	 * Creates a missing object or updates only fields explicitly managed by this adapter.
 	 *
@@ -417,22 +422,13 @@ class Syrwater extends utils.Adapter {
 		}
 
 		if (existing.type !== definition.type) {
-			throw new Error("Object " + id + " exists with type " + existing.type + "; expected " + definition.type + ".");
+			throw new Error(`Object ${id} exists with type ${existing.type}; expected ${definition.type}.`);
 		}
 
-		const existingCommon =
-			typeof existing.common === "object" && existing.common !== null
-				? (existing.common as unknown as Record<string, unknown>)
-				: {};
-		const existingNative =
-			typeof existing.native === "object" && existing.native !== null
-				? (existing.native as Record<string, unknown>)
-				: {};
+		const existingCommon = existing.common as unknown as Record<string, unknown>;
+		const existingNative = existing.native as Record<string, unknown>;
 		const expectedCommon = definition.common as unknown as Record<string, unknown>;
-		const expectedNative =
-			typeof definition.native === "object" && definition.native !== null
-				? (definition.native as Record<string, unknown>)
-				: {};
+		const expectedNative = definition.native as Record<string, unknown>;
 		const reconciled = reconcileObjectMetadata(
 			existingCommon,
 			existingNative,
@@ -462,19 +458,22 @@ class Syrwater extends utils.Adapter {
 	private waitForRequestInterval(milliseconds: number, signal: AbortSignal): Promise<void> {
 		return new Promise((resolve, reject) => {
 			let timer: ioBroker.Timeout | undefined;
+			let onAbort: () => void;
+
 			const cleanup = (): void => {
 				if (timer !== undefined) {
 					this.clearTimeout(timer);
 				}
 				signal.removeEventListener("abort", onAbort);
 			};
-			const onAbort = (): void => {
+
+			onAbort = (): void => {
 				cleanup();
-				reject(signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" }));
+				reject(getAbortError(signal));
 			};
 
 			if (signal.aborted) {
-				onAbort();
+				reject(getAbortError(signal));
 				return;
 			}
 			signal.addEventListener("abort", onAbort, { once: true });
@@ -485,7 +484,6 @@ class Syrwater extends utils.Adapter {
 			}, milliseconds);
 		});
 	}
-
 	/**
 	 * Checks whether the adapter is being unloaded.
 	 *
@@ -532,7 +530,7 @@ class Syrwater extends utils.Adapter {
 		} catch (error) {
 			if (!this.connectionStateFailureLogged && !this.isUnloading()) {
 				this.log.error(
-					sanitizeLogMessage("Could not persist adapter connection state: " + errorMessage(error)),
+					sanitizeLogMessage(`Could not persist adapter connection state: ${errorMessage(error)}`),
 				);
 				this.connectionStateFailureLogged = true;
 			}
