@@ -46,6 +46,7 @@ jobs:
         strategy:
             matrix:
                 node-version: [22.x, 24.x, 26.x]
+                # macOS coverage is currently only needed by Millheater's Bonjour integration.
                 os: [ubuntu-latest, windows-latest]
 
         steps:
@@ -94,7 +95,7 @@ jobs:
 #                  #  sentry: true
 #                  #  sentry-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
 #                  #  sentry-project: "iobroker-syrwater"
-#                  #  sentry-version-prefix: "iobroker.millheater"
+#                  #  sentry-version-prefix: "iobroker.syrwater"
 #                  #  sentry-sourcemap-paths: "build/"
 #                  #  # If your sentry project is linked to a GitHub repository, you can enable the following option
 #                  #  # sentry-github-integration: true
