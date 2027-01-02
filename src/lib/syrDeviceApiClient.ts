@@ -1,5 +1,6 @@
 import { SYR_API_PORT } from "./deviceCapabilities";
 import { DEFAULT_API_REQUEST_INTERVAL_MS } from "./deviceConfiguration";
+import { SyrDeviceRequestLimiter } from "./syrDeviceRequestLimiter";
 
 /** Parsed identity and original payload returned by the SYR /get/all endpoint. */
 export interface SyrDeviceReadResult {
@@ -24,9 +25,11 @@ export interface SyrDeviceApiClientOptions {
 	/** HTTP implementation, injectable for unit tests. */
 	readonly fetchImplementation?: typeof fetch;
 	/** Delay implementation, normally backed by the adapter's timer API. */
-	readonly wait?: (milliseconds: number) => Promise<void>;
+	readonly wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 	/** Monotonic time source, injectable for unit tests. */
 	readonly now?: () => number;
+	/** Optional shared limiter that bounds active requests across all devices. */
+	readonly requestLimiter?: SyrDeviceRequestLimiter;
 }
 
 /**
@@ -42,6 +45,8 @@ export class SyrDeviceApiClient {
 	private readonly fetchImplementation: typeof fetch;
 	private readonly wait: (milliseconds: number) => Promise<void>;
 	private readonly now: () => number;
+	private readonly requestLimiter: SyrDeviceRequestLimiter | undefined;
+	private readonly abortController = new AbortController();
 	private queue: Promise<void> = Promise.resolve();
 
 	/**
@@ -57,6 +62,15 @@ export class SyrDeviceApiClient {
 		this.wait =
 			options.wait ?? ((milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds)));
 		this.now = options.now ?? Date.now;
+		this.requestLimiter = options.requestLimiter;
+	}
+
+	/**
+	 * Aborts the active HTTP request and cancels requests waiting for this device client.
+	 * Called when the owning adapter begins unloading.
+	 */
+	public abort(): void {
+		this.abortController.abort();
 	}
 
 	/**
@@ -157,16 +171,23 @@ export class SyrDeviceApiClient {
 		allowNotFound = false,
 	): Promise<T> {
 		return this.runExclusive(async () => {
-			const response = await this.fetchImplementation(new URL(path, this.baseUrl), {
-				method: "GET",
-				signal: AbortSignal.timeout(this.timeoutMs),
-			});
+			const performRequest = async (): Promise<T> => {
+				const signal = AbortSignal.any([AbortSignal.timeout(this.timeoutMs), this.abortController.signal]);
+				const response = await this.fetchImplementation(new URL(path, this.baseUrl), {
+					method: "GET",
+					signal,
+				});
 
-			if (!response.ok && !(allowNotFound && response.status === 404)) {
-				throw new Error(`SYR API request failed with HTTP status ${response.status}.`);
-			}
+				if (!response.ok && !(allowNotFound && response.status === 404)) {
+					throw new Error(`SYR API request failed with HTTP status ${response.status}.`);
+				}
 
-			return handleResponse(response);
+				return handleResponse(response);
+			};
+
+			return this.requestLimiter
+				? this.requestLimiter.runExclusive(performRequest, this.abortController.signal)
+				: performRequest();
 		});
 	}
 
@@ -195,7 +216,7 @@ export class SyrDeviceApiClient {
 			const remaining = this.minimumRequestIntervalMs - (this.now() - startedAt);
 			try {
 				if (remaining > 0) {
-					await this.wait(remaining);
+					await this.wait(remaining, this.abortController.signal);
 				}
 			} finally {
 				release();

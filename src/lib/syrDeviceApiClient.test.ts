@@ -1,12 +1,36 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
 import { SyrDeviceApiClient } from "./syrDeviceApiClient";
+import { SyrDeviceRequestLimiter } from "./syrDeviceRequestLimiter";
 
 function getRequestedUrl(input: string | URL | { readonly url: string }): string {
 	return typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 }
 
 describe("SyrDeviceApiClient", () => {
+	it("limits concurrent API requests across different device clients", async () => {
+		const limiter = new SyrDeviceRequestLimiter(2);
+		let active = 0;
+		let maximumActive = 0;
+		const createClient = (host: string) => new SyrDeviceApiClient({
+			host,
+			apiPath: "trio",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 0,
+			requestLimiter: limiter,
+			fetchImplementation: async () => {
+				active++;
+				maximumActive = Math.max(maximumActive, active);
+				await new Promise(resolve => setTimeout(resolve, 5));
+				active--;
+				return new Response(JSON.stringify({ getSRN: host, getVER: "1" }));
+			},
+		});
+		const clients = Array.from({ length: 6 }, (_, index) => createClient("syr-" + index + ".local"));
+		await Promise.all(clients.map(client => client.getAll()));
+		assert.equal(maximumActive, 2);
+	});
+
 	it("reads /trio/get/all and extracts SRN and VER", async () => {
 		let requestedUrl = "";
 		const client = new SyrDeviceApiClient({
@@ -140,6 +164,59 @@ describe("SyrDeviceApiClient", () => {
 			fetchImplementation: () => Promise.resolve(new Response(JSON.stringify({ getVER: "134" }))),
 		});
 		await assert.rejects(client.getAll(), /serial number/);
+	});
+
+	it("aborts an in-flight request when the client is stopped", async () => {
+		let requestSignal: AbortSignal | null | undefined;
+		let requestStarted!: () => void;
+		const started = new Promise<void>(resolve => {
+			requestStarted = resolve;
+		});
+		const client = new SyrDeviceApiClient({
+			host: "192.0.2.10",
+			apiPath: "trio",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 0,
+			fetchImplementation: (_input, init) => {
+				requestSignal = init?.signal;
+				requestStarted();
+				return new Promise<Response>((_resolve, reject) => {
+					requestSignal?.addEventListener("abort", () => reject(requestSignal?.reason), { once: true });
+				});
+			},
+		});
+		const request = client.getAll();
+		await started;
+		client.abort();
+		await assert.rejects(request);
+		assert.equal(requestSignal?.aborted, true);
+	});
+
+	it("cancels the per-device interval wait during shutdown", async () => {
+		let waitSignal: AbortSignal | undefined;
+		let waitStarted!: () => void;
+		const started = new Promise<void>(resolve => {
+			waitStarted = resolve;
+		});
+		const client = new SyrDeviceApiClient({
+			host: "192.0.2.10",
+			apiPath: "trio",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 10_000,
+			wait: (_milliseconds, signal) => {
+				waitSignal = signal;
+				waitStarted();
+				return new Promise<void>((_resolve, reject) => {
+					signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+				});
+			},
+			fetchImplementation: () => Promise.resolve(new Response(JSON.stringify({ getSRN: "123", getVER: "134" }))),
+		});
+		const request = client.getAll();
+		await started;
+		client.abort();
+		await assert.rejects(request);
+		assert.equal(waitSignal?.aborted, true);
 	});
 
 	it("reserves the configured interval between queued request starts", async () => {
