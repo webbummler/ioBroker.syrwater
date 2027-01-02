@@ -1,10 +1,10 @@
-import { SYR_API_PORT } from "./deviceCapabilities";
+import { SYR_API_PORT, type SyrDeviceAccessMode } from "./deviceCapabilities";
 
-/** Parsed identity and original payload returned by the SYR bulk-read endpoint. */
-export interface SyrBulkReadResult {
-	/** Serial number reported by the device in getSRN. */
+/** Parsed identity and original payload returned by the SYR /get/all endpoint. */
+export interface SyrDeviceReadResult {
+	/** Serial number reported by the device. */
 	readonly serialNumber: string;
-	/** Firmware version reported by the device in getVER, when present. */
+	/** Firmware version reported by the device, when present. */
 	readonly firmwareVersion: string | null;
 	/** Original response payload. Callers must not log it because it may contain sensitive fields. */
 	readonly payload: Readonly<Record<string, unknown>>;
@@ -35,7 +35,7 @@ export interface SyrDeviceApiClientOptions {
  * requests to different devices can run independently.
  */
 export class SyrDeviceApiClient {
-	private readonly url: URL;
+	private readonly baseUrl: URL;
 	private readonly timeoutMs: number;
 	private readonly minimumRequestIntervalMs: number;
 	private readonly fetchImplementation: typeof fetch;
@@ -49,7 +49,7 @@ export class SyrDeviceApiClient {
 	 * @param options - Device address, API path, timeout and scheduling dependencies
 	 */
 	public constructor(options: SyrDeviceApiClientOptions) {
-		this.url = new URL(`http://${options.host}:${SYR_API_PORT}/${options.apiPath}/get/all`);
+		this.baseUrl = new URL(`http://${options.host}:${SYR_API_PORT}/${options.apiPath}/`);
 		this.timeoutMs = options.timeoutMs;
 		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? 2_000;
 		this.fetchImplementation = options.fetchImplementation ?? fetch;
@@ -61,11 +61,66 @@ export class SyrDeviceApiClient {
 	/**
 	 * Reads the aggregate device response and extracts its stable identity.
 	 *
+	 * Both response conventions are accepted: regular devices return getSRN/getVER,
+	 * while the SafeFloor endpoint returns SRN/VER without the get prefix.
+	 *
 	 * @returns Parsed serial number, firmware version and original response
 	 */
-	public async getAll(): Promise<SyrBulkReadResult> {
+	public async getAll(): Promise<SyrDeviceReadResult> {
+		return this.executeRequest("get/all", async response => {
+			const payload: unknown = await response.json();
+			if (!isRecord(payload)) {
+				throw new Error("SYR API returned an invalid /get/all response.");
+			}
+
+			const rawSerialNumber = payload.getSRN ?? payload.SRN;
+			if (typeof rawSerialNumber !== "string" || rawSerialNumber.trim().length === 0) {
+				throw new Error("SYR API response does not contain a valid serial number.");
+			}
+
+			const rawFirmwareVersion = payload.getVER ?? payload.VER;
+			const firmwareVersion =
+				typeof rawFirmwareVersion === "string" && rawFirmwareVersion.trim().length > 0
+					? rawFirmwareVersion.trim()
+					: null;
+
+			return {
+				serialNumber: rawSerialNumber.trim(),
+				firmwareVersion,
+				payload,
+			};
+		});
+	}
+
+	/**
+	 * Sets the access mode required by the selected device profile.
+	 *
+	 * @param mode - Required SERVICE or FACTORY access mode
+	 */
+	public async setAccessMode(mode: Exclude<SyrDeviceAccessMode, "none">): Promise<void> {
+		const command = mode === "service" ? "ADM/(1)" : "ADM/(2)f";
+		await this.executeRequest(`set/${command}`, async response => {
+			await response.arrayBuffer();
+		});
+	}
+
+	/** Sends the device's SLP command to enter sleep mode. */
+	public async setSleepMode(): Promise<void> {
+		await this.executeRequest("set/SLP", async response => {
+			await response.arrayBuffer();
+		});
+	}
+
+	/**
+	 * Executes one HTTP request and consumes its response while holding the per-device queue.
+	 *
+	 * @param path - Relative API path below the model-specific base path
+	 * @param handleResponse - Response parser or consumer
+	 * @returns The parsed response value
+	 */
+	private async executeRequest<T>(path: string, handleResponse: (response: Response) => Promise<T>): Promise<T> {
 		return this.runExclusive(async () => {
-			const response = await this.fetchImplementation(this.url, {
+			const response = await this.fetchImplementation(new URL(path, this.baseUrl), {
 				method: "GET",
 				signal: AbortSignal.timeout(this.timeoutMs),
 			});
@@ -74,24 +129,7 @@ export class SyrDeviceApiClient {
 				throw new Error(`SYR API request failed with HTTP status ${response.status}.`);
 			}
 
-			const payload: unknown = await response.json();
-			if (!isRecord(payload)) {
-				throw new Error("SYR API returned an invalid bulk-read response.");
-			}
-
-			const serialNumber = payload.getSRN;
-			if (typeof serialNumber !== "string" || serialNumber.trim().length === 0) {
-				throw new Error("SYR API response does not contain a valid getSRN value.");
-			}
-
-			const firmwareVersion =
-				typeof payload.getVER === "string" && payload.getVER.trim().length > 0 ? payload.getVER.trim() : null;
-
-			return {
-				serialNumber: serialNumber.trim(),
-				firmwareVersion,
-				payload,
-			};
+			return handleResponse(response);
 		});
 	}
 
