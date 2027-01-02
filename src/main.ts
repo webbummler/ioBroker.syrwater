@@ -81,6 +81,9 @@ class Syrwater extends utils.Adapter {
 	 */
 	private async onReady(): Promise<void> {
 		await this.setState("info.connection", false, true);
+		if (this.isUnloading()) {
+			return;
+		}
 
 		const errors = validateSyrAdapterConfig(this.config);
 		if (errors.length > 0) {
@@ -180,6 +183,9 @@ class Syrwater extends utils.Adapter {
 			device.connected = true;
 			device.failureLogged = false;
 			await this.updateInstanceConnectionStateSafely();
+			if (this.isUnloading()) {
+				return;
+			}
 
 			const registration = this.identityRegistry.register(
 				configuredHost,
@@ -200,6 +206,9 @@ class Syrwater extends utils.Adapter {
 			device.serialNumber = apiResult.deviceId;
 			if (previousDeviceId && previousDeviceId !== apiResult.deviceId && !this.isUnloading()) {
 				await this.markPreviousIdentityUnreachable(previousDeviceId);
+			}
+			if (this.isUnloading()) {
+				return;
 			}
 
 			try {
@@ -291,11 +300,17 @@ class Syrwater extends utils.Adapter {
 	 * @param error - Error returned by the SYR API client.
 	 */
 	private async handleApiFailure(device: ManagedDevice, error: unknown): Promise<void> {
+		if (this.isUnloading()) {
+			return;
+		}
 		if (device.admRequired) {
 			device.lastAdmSetAt = undefined;
 		}
 		device.connected = false;
 		await this.updateInstanceConnectionStateSafely();
+		if (this.isUnloading()) {
+			return;
+		}
 
 		if (device.serialNumber) {
 			try {
@@ -348,6 +363,10 @@ class Syrwater extends utils.Adapter {
 	 * @param apiResult - Validated result returned by the SYR API.
 	 */
 	private async persistDeviceReadResult(device: ManagedDevice, apiResult: DeviceApiPollResult): Promise<void> {
+		if (this.isUnloading()) {
+			return;
+		}
+
 		const deviceId = apiResult.deviceId;
 		if (device.objectsInitializedFor !== deviceId) {
 			await this.ensureManagedObject(
