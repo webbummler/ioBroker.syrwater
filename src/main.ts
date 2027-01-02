@@ -121,7 +121,9 @@ class Syrwater extends utils.Adapter {
 				} catch (sleepError) {
 					if (!device.sleepFailureLogged) {
 						this.log.warn(
-							sanitizeLogMessage(`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`),
+							sanitizeLogMessage(
+							`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`,
+						),
 						);
 						device.sleepFailureLogged = true;
 					}
@@ -200,7 +202,9 @@ class Syrwater extends utils.Adapter {
 			}
 			if (!device.failureLogged) {
 				this.log.warn(
-					sanitizeLogMessage(`Communication with SYR device at ${device.host} failed: ${error instanceof Error ? error.message : String(error)}`),
+					sanitizeLogMessage(
+						`Communication with SYR device at ${device.host} failed: ${error instanceof Error ? error.message : String(error)}`,
+					),
 				);
 				device.failureLogged = true;
 			}
