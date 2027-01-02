@@ -30,7 +30,7 @@ export const SYR_ADDITIONAL_MODEL_IDS = ["safeTechConnect2422", "polygonvatro", 
 /** All device profiles supported by the adapter. */
 export const SYR_DEVICE_MODEL_IDS = [...SYR_PUBLIC_API_MODEL_IDS, ...SYR_ADDITIONAL_MODEL_IDS] as const;
 
-/** Supported SYR product or accessory model. */
+/** Supported SYR device model. */
 export type SyrDeviceModelId = (typeof SYR_DEVICE_MODEL_IDS)[number];
 
 /** Access level required before reading a device. */
