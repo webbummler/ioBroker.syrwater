@@ -6,7 +6,7 @@ describe("SyrDeviceApiClient", () => {
 	it("reads /trio/get/all and extracts SRN and VER", async () => {
 		let requestedUrl = "";
 		const client = new SyrDeviceApiClient({
-			ip: "192.0.2.10",
+			host: "192.0.2.10",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
@@ -24,10 +24,10 @@ describe("SyrDeviceApiClient", () => {
 		assert.equal(result.payload.getFSL, null);
 	});
 
-	it("brackets IPv6 addresses in the request URL", async () => {
+	it("uses a hostname in the request URL", async () => {
 		let requestedUrl = "";
 		const client = new SyrDeviceApiClient({
-			ip: "2001:db8::10",
+			host: "syr-device.local",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
@@ -37,12 +37,12 @@ describe("SyrDeviceApiClient", () => {
 			},
 		});
 		await client.getAll();
-		assert.equal(requestedUrl, "http://[2001:db8::10]:5333/trio/get/all");
+		assert.equal(requestedUrl, "http://syr-device.local:5333/trio/get/all");
 	});
 
 	it("rejects non-success HTTP status codes", async () => {
 		const client = new SyrDeviceApiClient({
-			ip: "192.0.2.10",
+			host: "192.0.2.10",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
@@ -53,7 +53,7 @@ describe("SyrDeviceApiClient", () => {
 
 	it("rejects a response without a serial number", async () => {
 		const client = new SyrDeviceApiClient({
-			ip: "192.0.2.10",
+			host: "192.0.2.10",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
@@ -66,7 +66,7 @@ describe("SyrDeviceApiClient", () => {
 		let now = 0;
 		const starts: number[] = [];
 		const client = new SyrDeviceApiClient({
-			ip: "192.0.2.10",
+			host: "192.0.2.10",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 2_000,
@@ -88,7 +88,7 @@ describe("SyrDeviceApiClient", () => {
 		let now = 0;
 		let waitCalls = 0;
 		const client = new SyrDeviceApiClient({
-			ip: "192.0.2.10",
+			host: "192.0.2.10",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 2_000,

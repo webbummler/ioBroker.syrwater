@@ -1,10 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { DEFAULT_API_REQUEST_INTERVAL_MS, validateSyrAdapterConfig } from "./deviceConfiguration";
+import adminConfig from "../../admin/jsonConfig.json";
+import {
+	DEFAULT_API_REQUEST_INTERVAL_MS,
+	SYR_DEVICE_HOST_REGEX,
+	validateSyrAdapterConfig,
+} from "./deviceConfiguration";
 
 describe("deviceConfiguration", () => {
 	it("uses a two-second default API request interval", () => {
 		assert.equal(DEFAULT_API_REQUEST_INTERVAL_MS, 2_000);
+	});
+
+	it("keeps the Admin host validator aligned with runtime validation", () => {
+		const hostSetting = (adminConfig.items.devices.items as { attr: string; validator: string }[]).find(
+			item => item.attr === "host",
+		);
+		assert.equal(
+			hostSetting?.validator,
+			`!!data.host && (typeof data.host === 'string') && ${SYR_DEVICE_HOST_REGEX.toString()}.test(data.host.trim())`,
+		);
 	});
 
 	it("accepts an empty device list and valid global settings", () => {
@@ -21,7 +36,7 @@ describe("deviceConfiguration", () => {
 	it("accepts a configured TRIO DFR LS with an IPv4 address", () => {
 		assert.deepEqual(
 			validateSyrAdapterConfig({
-				devices: [{ name: "House", ip: "192.0.2.10", model: "trioDfrLs" }],
+				devices: [{ name: "House", host: "192.0.2.10", model: "trioDfrLs" }],
 				apiTimeout: 5,
 				pollInterval: 60,
 			}),
@@ -29,34 +44,53 @@ describe("deviceConfiguration", () => {
 		);
 	});
 
-	it("accepts IPv6 addresses", () => {
+	it("accepts hostnames", () => {
 		assert.deepEqual(
 			validateSyrAdapterConfig({
-				devices: [{ name: "House", ip: "2001:db8::10", model: "trioDfrLs" }],
+				devices: [{ name: "House", host: "syr-device.local", model: "trioDfrLs" }],
 				apiTimeout: 5,
 				pollInterval: 60,
 			}),
 			[],
 		);
+		assert.equal(SYR_DEVICE_HOST_REGEX.test("gateway01"), true);
 	});
 
-	it("rejects invalid and duplicate IP addresses", () => {
+	it("rejects IPv6 addresses, URLs and invalid host strings", () => {
+		for (const host of [
+			"2001:db8::10",
+			"http://syr-device.local",
+			"syr-device.local/path",
+			"-invalid.local",
+			"invalid.local-",
+		]) {
+			assert.equal(SYR_DEVICE_HOST_REGEX.test(host), false, `${host} should be rejected.`);
+		}
+		const errors = validateSyrAdapterConfig({
+			devices: [{ host: "2001:db8::10", model: "trioDfrLs" }],
+			apiTimeout: 5,
+			pollInterval: 60,
+		});
+		assert.ok(errors.some(error => error.includes("valid IPv4 address or hostname")));
+	});
+
+	it("rejects invalid and duplicate hosts case-insensitively", () => {
 		const errors = validateSyrAdapterConfig({
 			devices: [
-				{ ip: "not-an-ip", model: "trioDfrLs" },
-				{ ip: "192.0.2.10", model: "trioDfrLs" },
-				{ ip: "192.0.2.10", model: "trioDfrLs" },
+				{ host: "invalid host", model: "trioDfrLs" },
+				{ host: "SYR-DEVICE.local", model: "trioDfrLs" },
+				{ host: "syr-device.LOCAL", model: "trioDfrLs" },
 			],
 			apiTimeout: 5,
 			pollInterval: 60,
 		});
-		assert.ok(errors.some(error => error.includes("valid IPv4 or IPv6")));
+		assert.ok(errors.some(error => error.includes("valid IPv4 address or hostname")));
 		assert.ok(errors.some(error => error.includes("configured more than once")));
 	});
 
 	it("rejects unknown models and invalid numeric settings", () => {
 		const errors = validateSyrAdapterConfig({
-			devices: [{ ip: "192.0.2.10", model: "unknown" }],
+			devices: [{ host: "192.0.2.10", model: "unknown" }],
 			apiTimeout: 0,
 			pollInterval: 9,
 		});

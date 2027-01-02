@@ -12,8 +12,8 @@ export interface SyrBulkReadResult {
 
 /** Options required to create one API client for one physical SYR device. */
 export interface SyrDeviceApiClientOptions {
-	/** Device IPv4 or IPv6 address. */
-	readonly ip: string;
+	/** Device IPv4 address or hostname. */
+	readonly host: string;
 	/** API path segment from the selected model profile. */
 	readonly apiPath: string;
 	/** HTTP timeout in milliseconds. */
@@ -49,8 +49,7 @@ export class SyrDeviceApiClient {
 	 * @param options - Device address, API path, timeout and scheduling dependencies
 	 */
 	public constructor(options: SyrDeviceApiClientOptions) {
-		const host = options.ip.includes(":") ? `[${options.ip}]` : options.ip;
-		this.url = new URL(`http://${host}:${SYR_API_PORT}/${options.apiPath}/get/all`);
+		this.url = new URL(`http://${options.host}:${SYR_API_PORT}/${options.apiPath}/get/all`);
 		this.timeoutMs = options.timeoutMs;
 		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? 2_000;
 		this.fetchImplementation = options.fetchImplementation ?? fetch;

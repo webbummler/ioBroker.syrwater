@@ -1,8 +1,10 @@
-import { isIP } from "node:net";
 import { isSyrDeviceModelId, type SyrDeviceModelId } from "./deviceCapabilities";
 
 /** Default minimum time reserved by each device API mutex between request starts. */
 export const DEFAULT_API_REQUEST_INTERVAL_MS = 2_000;
+
+/** Regular expression for the IPv4 address or hostname format accepted by Admin. */
+export const SYR_DEVICE_HOST_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/;
 
 /** Minimum allowed HTTP timeout in seconds. */
 export const MIN_API_TIMEOUT_SECONDS = 1;
@@ -17,8 +19,8 @@ export const MAX_POLL_INTERVAL_SECONDS = 86_400;
 export interface SyrConfiguredDevice {
 	/** Optional display name chosen by the user. */
 	readonly name: string;
-	/** IPv4 or IPv6 address of the device. */
-	readonly ip: string;
+	/** IPv4 address or hostname of the device. */
+	readonly host: string;
 	/** Selected device model profile. */
 	readonly model: SyrDeviceModelId;
 }
@@ -50,7 +52,7 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 	if (!Array.isArray(devices)) {
 		errors.push("The devices setting must be an array.");
 	} else {
-		const configuredIps = new Set<string>();
+		const configuredHosts = new Set<string>();
 
 		devices.forEach((device: unknown, index: number) => {
 			if (!isRecord(device)) {
@@ -58,15 +60,15 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 				return;
 			}
 
-			const ip = typeof device.ip === "string" ? device.ip.trim() : "";
-			if (!ip || isIP(ip) === 0) {
-				errors.push(`Device entry ${index + 1}: a valid IPv4 or IPv6 address is required.`);
+			const host = typeof device.host === "string" ? device.host.trim() : "";
+			if (!host || !SYR_DEVICE_HOST_REGEX.test(host)) {
+				errors.push(`Device entry ${index + 1}: a valid IPv4 address or hostname is required.`);
 			} else {
-				const normalizedIp = ip.toLowerCase();
-				if (configuredIps.has(normalizedIp)) {
-					errors.push(`Device entry ${index + 1}: IP address ${ip} is configured more than once.`);
+				const normalizedHost = host.toLowerCase();
+				if (configuredHosts.has(normalizedHost)) {
+					errors.push(`Device entry ${index + 1}: host ${host} is configured more than once.`);
 				}
-				configuredIps.add(normalizedIp);
+				configuredHosts.add(normalizedHost);
 			}
 
 			if (!isSyrDeviceModelId(device.model)) {

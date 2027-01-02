@@ -3,7 +3,7 @@
 /** One manually configured SYR device in the adapter instance settings. */
 interface SyrConfiguredDeviceConfig {
 	name: string;
-	ip: string;
+	host: string;
 	model: import("./deviceCapabilities").SyrDeviceModelId;
 }
 

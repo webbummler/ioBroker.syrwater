@@ -9,7 +9,7 @@ import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
 interface ManagedDevice {
 	readonly client: SyrDeviceApiClient;
 	readonly modelId: SyrDeviceModelId;
-	readonly ip: string;
+	readonly host: string;
 	readonly name: string;
 	timer: ioBroker.Timeout | undefined;
 	failureLogged: boolean;
@@ -43,6 +43,7 @@ class Syrwater extends utils.Adapter {
 		await this.updateInstanceConnectionState();
 
 		for (const configuredDevice of this.config.devices) {
+			const host = configuredDevice.host.trim();
 			const model = getSyrDeviceModel(configuredDevice.model);
 			if (model.bulkRead !== "supported" || model.needsAdmForProtectedValues) {
 				this.log.warn(
@@ -51,7 +52,7 @@ class Syrwater extends utils.Adapter {
 				continue;
 			}
 			const client = new SyrDeviceApiClient({
-				ip: configuredDevice.ip,
+				host,
 				apiPath: model.apiPath,
 				timeoutMs: this.config.apiTimeout * 1_000,
 				minimumRequestIntervalMs: DEFAULT_API_REQUEST_INTERVAL_MS,
@@ -64,15 +65,15 @@ class Syrwater extends utils.Adapter {
 			const managed: ManagedDevice = {
 				client,
 				modelId: configuredDevice.model,
-				ip: configuredDevice.ip,
+				host,
 				name: configuredDevice.name.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
 				connected: false,
 				serialNumber: undefined,
 			};
-			this.managedDevices.set(configuredDevice.ip, managed);
-			void this.pollDevice(configuredDevice.ip, managed);
+			this.managedDevices.set(host, managed);
+			void this.pollDevice(host, managed);
 		}
 	}
 
@@ -82,7 +83,7 @@ class Syrwater extends utils.Adapter {
 	 * @param configuredIp - Configured device address used to find the runtime entry
 	 * @param device - Runtime state for this device
 	 */
-	private async pollDevice(configuredIp: string, device: ManagedDevice): Promise<void> {
+	private async pollDevice(configuredHost: string, device: ManagedDevice): Promise<void> {
 		if (this.isUnloading()) {
 			return;
 		}
@@ -102,7 +103,7 @@ class Syrwater extends utils.Adapter {
 					name: device.name,
 				},
 				native: {
-					ip: device.ip,
+					host: device.host,
 					manufacturer: "SYR",
 					model: device.modelId,
 				},
@@ -171,14 +172,14 @@ class Syrwater extends utils.Adapter {
 			}
 			if (!device.failureLogged) {
 				this.log.warn(
-					`Communication with SYR device at ${device.ip} failed: ${error instanceof Error ? error.message : String(error)}`,
+					`Communication with SYR device at ${device.host} failed: ${error instanceof Error ? error.message : String(error)}`,
 				);
 				device.failureLogged = true;
 			}
 		} finally {
 			if (!this.isUnloading()) {
 				device.timer = this.setTimeout(() => {
-					void this.pollDevice(configuredIp, device);
+					void this.pollDevice(configuredHost, device);
 				}, this.config.pollInterval * 1_000);
 			}
 		}

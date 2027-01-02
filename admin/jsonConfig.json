@@ -5,7 +5,7 @@
 		"devices": {
 			"type": "table",
 			"label": "SYR devices",
-			"help": "Configure SYR devices manually. Use the IP address of each device and select its exact model. The adapter reads the serial number from the device and uses it as the stable device identity.",
+			"help": "Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.",
 			"items": [
 				{
 					"type": "text",
@@ -16,12 +16,12 @@
 				},
 				{
 					"type": "text",
-					"attr": "ip",
-					"title": "IP address",
+					"attr": "host",
+					"title": "IP address or hostname",
 					"width": "35%",
 					"default": "",
-					"validator": "!!data.ip && (typeof data.ip === 'string') && ((/^(?:(?:25[0-5]|2[0-4]\\\\d|1\\\\d\\\\d|[1-9]?\\\\d)\\\\.){3}(?:25[0-5]|2[0-4]\\\\d|1\\\\d\\\\d|[1-9]?\\\\d)$/.test(data.ip.trim())) || (data.ip.includes(':') && /^[0-9a-fA-F:]+$/.test(data.ip.trim())))",
-					"validatorErrorText": "Enter a valid IPv4 or IPv6 address.",
+					"validator": "!!data.host && (typeof data.host === 'string') && /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(data.host.trim())",
+					"validatorErrorText": "Enter a valid IPv4 address or hostname.",
 					"validatorNoSaveOnError": true
 				},
 				{
@@ -86,7 +86,7 @@
 				}
 			],
 			"uniqueColumns": [
-				"ip"
+				"host"
 			],
 			"compact": true,
 			"useCardFor": [
