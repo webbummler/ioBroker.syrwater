@@ -65,7 +65,7 @@ class Syrwater extends utils.Adapter {
 				client,
 				modelId: configuredDevice.model,
 				ip: configuredDevice.ip,
-				name: configuredDevice.name?.trim() || model.name,
+				name: configuredDevice.name.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
 				connected: false,
@@ -207,7 +207,7 @@ class Syrwater extends utils.Adapter {
 		this.unloading = true;
 		try {
 			for (const device of this.managedDevices.values()) {
-				if (device.timer !== undefined && device.timer !== null) {
+				if (device.timer !== undefined) {
 					this.clearTimeout(device.timer);
 					device.timer = undefined;
 				}
