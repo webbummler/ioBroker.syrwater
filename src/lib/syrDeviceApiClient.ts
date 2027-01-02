@@ -43,7 +43,7 @@ export class SyrDeviceApiClient {
 	private readonly timeoutMs: number;
 	private readonly minimumRequestIntervalMs: number;
 	private readonly fetchImplementation: typeof fetch;
-	private readonly wait: (milliseconds: number) => Promise<void>;
+	private readonly wait: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 	private readonly now: () => number;
 	private readonly requestLimiter: SyrDeviceRequestLimiter | undefined;
 	private readonly abortController = new AbortController();
@@ -60,7 +60,26 @@ export class SyrDeviceApiClient {
 		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? DEFAULT_API_REQUEST_INTERVAL_MS;
 		this.fetchImplementation = options.fetchImplementation ?? fetch;
 		this.wait =
-			options.wait ?? ((milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds)));
+			options.wait ??
+			((milliseconds: number, signal: AbortSignal) =>
+				new Promise<void>((resolve, reject) => {
+					if (signal.aborted) {
+						reject(signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" }));
+						return;
+					}
+					const timer = setTimeout(() => {
+						signal.removeEventListener("abort", onAbort);
+						resolve();
+					}, milliseconds);
+					const onAbort = (): void => {
+						clearTimeout(timer);
+						signal.removeEventListener("abort", onAbort);
+						reject(
+							signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" }),
+						);
+					};
+					signal.addEventListener("abort", onAbort, { once: true });
+				}));
 		this.now = options.now ?? Date.now;
 		this.requestLimiter = options.requestLimiter;
 	}
