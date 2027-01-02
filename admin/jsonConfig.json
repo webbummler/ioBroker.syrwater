@@ -95,7 +95,7 @@
 					"unit": "Seconds",
 					"default": 2,
 					"help": "Minimum time between the starts of consecutive API requests to this device.",
-					"validator": "Number.isInteger(data.minimumRequestInterval) && data.minimumRequestInterval >= 1 && data.minimumRequestInterval <= 60",
+					"validator": "data.minimumRequestInterval === undefined || (Number.isInteger(data.minimumRequestInterval) && data.minimumRequestInterval >= 1 && data.minimumRequestInterval <= 60)",
 					"validatorErrorText": "Minimum API request interval must be an integer between 1 and 60 seconds.",
 					"validatorNoSaveOnError": true
 				},
