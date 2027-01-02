@@ -2,7 +2,12 @@
  * SYR Water Devices adapter
  */
 import * as utils from "@iobroker/adapter-core";
-import { getSyrDeviceModel, type SyrDeviceModelId } from "./lib/deviceCapabilities";
+import {
+	getSyrDeviceModel,
+	supportsSyrDeviceFeature,
+	type SyrDeviceAccessMode,
+	type SyrDeviceModelId,
+} from "./lib/deviceCapabilities";
 import { DEFAULT_API_REQUEST_INTERVAL_MS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
 import { createDeviceUnreachableStateObject } from "./lib/deviceStatus";
 import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
@@ -10,10 +15,14 @@ import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
 interface ManagedDevice {
 	readonly client: SyrDeviceApiClient;
 	readonly modelId: SyrDeviceModelId;
+	readonly readAccessMode: SyrDeviceAccessMode;
+	readonly supportsSleepManagement: boolean;
+	readonly keepOnline: boolean;
 	readonly host: string;
 	readonly name: string;
 	timer: ioBroker.Timeout | undefined;
 	failureLogged: boolean;
+	sleepFailureLogged: boolean;
 	connected: boolean;
 	serialNumber: string | undefined;
 }
@@ -46,12 +55,6 @@ class Syrwater extends utils.Adapter {
 		for (const configuredDevice of this.config.devices) {
 			const host = configuredDevice.host.trim();
 			const model = getSyrDeviceModel(configuredDevice.model);
-			if (model.bulkRead !== "supported" || model.needsAdmForProtectedValues) {
-				this.log.warn(
-					`Polling for ${model.name} is not available yet because its bulk-read or ADM behavior is not implemented for this initial connection step.`,
-				);
-				continue;
-			}
 			const client = new SyrDeviceApiClient({
 				host,
 				apiPath: model.apiPath,
@@ -66,10 +69,14 @@ class Syrwater extends utils.Adapter {
 			const managed: ManagedDevice = {
 				client,
 				modelId: configuredDevice.model,
+				readAccessMode: model.readAccessMode,
+				supportsSleepManagement: supportsSyrDeviceFeature(configuredDevice.model, "sleepManagement"),
+				keepOnline: configuredDevice.keepOnline === true,
 				host,
 				name: configuredDevice.name.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
+				sleepFailureLogged: false,
 				connected: false,
 				serialNumber: undefined,
 			};
@@ -90,7 +97,24 @@ class Syrwater extends utils.Adapter {
 		}
 
 		try {
+			if (device.readAccessMode !== "none") {
+				await device.client.setAccessMode(device.readAccessMode);
+			}
+
 			const result = await device.client.getAll();
+			if (device.supportsSleepManagement && !device.keepOnline) {
+				try {
+					await device.client.setSleepMode();
+					device.sleepFailureLogged = false;
+				} catch (sleepError) {
+					if (!device.sleepFailureLogged) {
+						this.log.warn(
+							`Could not send SYR device ${device.name} to sleep: ${sleepError instanceof Error ? sleepError.message : String(sleepError)}`,
+						);
+						device.sleepFailureLogged = true;
+					}
+				}
+			}
 			const serialNumber = result.serialNumber.replace(/[.\s]+/g, "_");
 			if (!/^[A-Za-z0-9_-]+$/.test(serialNumber)) {
 				throw new Error("The device returned a serial number that cannot be used as an ioBroker object ID.");
