@@ -1,165 +1,183 @@
 /*
- * Created with @iobroker/create-adapter v4.3.0
+ * SYR Water Devices adapter
  */
-
-// The adapter-core module gives you access to the core ioBroker functions
-// you need to create an adapter
 import * as utils from "@iobroker/adapter-core";
+import { getSyrDeviceModel, type SyrDeviceModelId } from "./lib/deviceCapabilities";
+import { validateSyrAdapterConfig } from "./lib/deviceConfiguration";
+import { DEFAULT_API_REQUEST_INTERVAL_MS } from "./lib/deviceConfiguration";
+import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
 
-// Load your modules here, e.g.:
-// import * as fs from "fs";
+interface ManagedDevice {
+	readonly client: SyrDeviceApiClient;
+	readonly modelId: SyrDeviceModelId;
+	readonly ip: string;
+	readonly name: string;
+	timer: ReturnType<typeof setTimeout> | undefined;
+	failureLogged: boolean;
+}
 
+/** ioBroker adapter for SYR water devices using their local HTTP API. */
 class Syrwater extends utils.Adapter {
+	private readonly managedDevices = new Map<string, ManagedDevice>();
+	private unloading = false;
+
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
-		super({
-			...options,
-			name: "syrwater",
-		});
+		super({ ...options, name: "syrwater" });
 		this.on("ready", this.onReady.bind(this));
-		this.on("stateChange", this.onStateChange.bind(this));
-		// this.on("objectChange", this.onObjectChange.bind(this));
-		// this.on("message", this.onMessage.bind(this));
 		this.on("unload", this.onUnload.bind(this));
 	}
 
 	/**
-	 * Is called when databases are connected and adapter received configuration.
+	 * Validates configuration and starts one independent polling loop per configured device.
 	 */
 	private async onReady(): Promise<void> {
-		// Initialize your adapter here
+		const errors = validateSyrAdapterConfig(this.config);
+		if (errors.length > 0) {
+			for (const error of errors) {
+				this.log.error(error);
+			}
+			return;
+		}
 
-		// The adapters config (in the instance object everything under the attribute "native") is accessible via
-		// this.config:
+		for (const configuredDevice of this.config.devices) {
+			const model = getSyrDeviceModel(configuredDevice.model);
+			const client = new SyrDeviceApiClient({
+				ip: configuredDevice.ip,
+				apiPath: model.apiPath,
+				timeoutMs: this.config.apiTimeout * 1_000,
+				minimumRequestIntervalMs: DEFAULT_API_REQUEST_INTERVAL_MS,
+				wait: milliseconds =>
+					new Promise(resolve => {
+						this.setTimeout(resolve, milliseconds);
+					}),
+			});
 
-		/*
-		For every state in the system there has to be also an object of type state
-		Here a simple template for a boolean variable named "testVariable"
-		Because every adapter instance uses its own unique namespace variable names can't collide with other adapters variables
-
-		IMPORTANT: State roles should be chosen carefully based on the state's purpose.
-				   Please refer to the state roles documentation for guidance:
-				   https://www.iobroker.net/#en/documentation/dev/stateroles.md
-		*/
-		await this.setObjectNotExistsAsync("testVariable", {
-			type: "state",
-			common: {
-				name: "testVariable",
-				type: "boolean",
-				role: "indicator",
-				read: true,
-				write: true,
-			},
-			native: {},
-		});
-
-		// In order to get state updates, you need to subscribe to them. The following line adds a subscription for our variable we have created above.
-		this.subscribeStates("testVariable");
-		// You can also add a subscription for multiple states. The following line watches all states starting with "lights."
-		// this.subscribeStates("lights.*");
-		// Or, if you really must, you can also watch all states. Don't do this if you don't need to. Otherwise this will cause a lot of unnecessary load on the system:
-		// this.subscribeStates("*");
-
-		/*
-			setState examples
-			you will notice that each setState will cause the stateChange event to fire (because of above subscribeStates cmd)
-		*/
-		// the variable testVariable is set to true as command (ack=false)
-		await this.setState("testVariable", true);
-
-		// same thing, but the value is flagged "ack"
-		// ack should be always set to true if the value is received from or acknowledged from the target system
-		await this.setState("testVariable", { val: true, ack: true });
-
-		// same thing, but the state is deleted after 30s (getState will return null afterwards)
-		await this.setState("testVariable", { val: true, ack: true, expire: 30 });
-
-		// examples for the checkPassword/checkGroup functions
-		const pwdResult = await this.checkPasswordAsync("admin", "iobroker");
-		this.log.info(`check user admin pw iobroker: ${JSON.stringify(pwdResult)}`);
-
-		const groupResult = await this.checkGroupAsync("admin", "admin");
-		this.log.info(`check group user admin group admin: ${JSON.stringify(groupResult)}`);
+			const managed: ManagedDevice = {
+				client,
+				modelId: configuredDevice.model,
+				ip: configuredDevice.ip,
+				name: configuredDevice.name?.trim() || model.name,
+				timer: undefined,
+				failureLogged: false,
+			};
+			this.managedDevices.set(configuredDevice.ip, managed);
+			void this.pollDevice(configuredDevice.ip, managed);
+		}
 	}
 
 	/**
-	 * Is called when adapter shuts down - callback has to be called under any circumstances!
+	 * Reads one device and schedules its next poll only after the current cycle completes.
 	 *
-	 * @param callback - Callback function
+	 * @param configuredIp - Configured device address used to find the runtime entry
+	 * @param device - Runtime state for this device
+	 */
+	private async pollDevice(configuredIp: string, device: ManagedDevice): Promise<void> {
+		if (this.unloading) {
+			return;
+		}
+
+		try {
+			const result = await device.client.getAll();
+			const serialNumber = result.serialNumber.replace(/[.\s]+/g, "_");
+			if (!/^[A-Za-z0-9_-]+$/.test(serialNumber)) {
+				throw new Error("The device returned a serial number that cannot be used as an ioBroker object ID.");
+			}
+
+			const deviceId = serialNumber;
+			await this.setObjectNotExistsAsync(deviceId, {
+				type: "device",
+				common: {
+					name: device.name,
+					model: getSyrDeviceModel(device.modelId).name,
+					manufacturer: "SYR",
+				},
+				native: {
+					ip: device.ip,
+					model: device.modelId,
+				},
+			});
+			await this.setObjectNotExistsAsync(`${deviceId}.info`, {
+				type: "channel",
+				common: { name: "Device information" },
+				native: {},
+			});
+			await this.setObjectNotExistsAsync(`${deviceId}.info.connection`, {
+				type: "state",
+				common: {
+					name: "Connection",
+					type: "boolean",
+					role: "indicator.connected",
+					read: true,
+					write: false,
+				},
+				native: {},
+			});
+			await this.setObjectNotExistsAsync(`${deviceId}.info.serialNumber`, {
+				type: "state",
+				common: {
+					name: "Serial number",
+					type: "string",
+					role: "text",
+					read: true,
+					write: false,
+				},
+				native: {},
+			});
+			await this.setObjectNotExistsAsync(`${deviceId}.info.firmwareVersion`, {
+				type: "state",
+				common: {
+					name: "Firmware version",
+					type: "string",
+					role: "text",
+					read: true,
+					write: false,
+				},
+				native: {},
+			});
+
+			await this.setStateChangedAsync(`${deviceId}.info.connection`, true, true);
+			await this.setStateChangedAsync(`${deviceId}.info.serialNumber`, result.serialNumber, true);
+			if (result.firmwareVersion !== null) {
+				await this.setStateChangedAsync(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
+			}
+			device.failureLogged = false;
+			this.log.debug(`Connected to SYR device ${device.name} (${result.serialNumber}).`);
+		} catch (error) {
+			if (!device.failureLogged) {
+				this.log.warn(
+					`Communication with SYR device at ${device.ip} failed: ${error instanceof Error ? error.message : String(error)}`,
+				);
+				device.failureLogged = true;
+			}
+		} finally {
+			if (!this.unloading) {
+				device.timer = this.setTimeout(() => {
+					void this.pollDevice(configuredIp, device);
+				}, this.config.pollInterval * 1_000);
+			}
+		}
+	}
+
+	/**
+	 * Stops all scheduled polling when the adapter instance is unloaded.
+	 *
+	 * @param callback - ioBroker unload callback
 	 */
 	private onUnload(callback: () => void): void {
-		try {
-			// Here you must clear all timeouts or intervals that may still be active
-			// clearTimeout(timeout1);
-			// clearTimeout(timeout2);
-			// ...
-			// clearInterval(interval1);
-
-			callback();
-		} catch (error) {
-			this.log.error(`Error during unloading: ${(error as Error).message}`);
-			callback();
-		}
-	}
-
-	// If you need to react to object changes, uncomment the following block and the corresponding line in the constructor.
-	// You also need to subscribe to the objects with `this.subscribeObjects`, similar to `this.subscribeStates`.
-	// /**
-	//  * Is called if a subscribed object changes
-	//  */
-	// private onObjectChange(id: string, obj: ioBroker.Object | null | undefined): void {
-	// 	if (obj) {
-	// 		// The object was changed
-	// 		this.log.info(`object ${id} changed: ${JSON.stringify(obj)}`);
-	// 	} else {
-	// 		// The object was deleted
-	// 		this.log.info(`object ${id} deleted`);
-	// 	}
-	// }
-
-	/**
-	 * Is called if a subscribed state changes
-	 *
-	 * @param id - State ID
-	 * @param state - State object
-	 */
-	private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
-		if (state) {
-			// The state was changed
-			this.log.info(`state ${id} changed: ${state.val} (ack = ${state.ack})`);
-
-			if (state.ack === false) {
-				// This is a command from the user (e.g., from the UI or other adapter)
-				// and should be processed by the adapter
-				this.log.info(`User command received for ${id}: ${state.val}`);
-
-				// TODO: Add your control logic here
+		this.unloading = true;
+		for (const device of this.managedDevices.values()) {
+			if (device.timer !== undefined) {
+				this.clearTimeout(device.timer);
+				device.timer = undefined;
 			}
-		} else {
-			// The object was deleted or the state value has expired
-			this.log.info(`state ${id} deleted`);
 		}
+		this.managedDevices.clear();
+		callback();
 	}
-	// If you need to accept messages in your adapter, uncomment the following block and the corresponding line in the constructor.
-	// /**
-	//  * Some message was sent to this instance over message box. Used by email, pushover, text2speech, ...
-	//  * Using this method requires "common.messagebox" property to be set to true in io-package.json
-	//  */
-	//
-	// private onMessage(obj: ioBroker.Message): void {
-	// 	if (typeof obj === "object" && obj.message) {
-	// 		if (obj.command === "send") {
-	// 			// e.g. send email or pushover or whatever
-	// 			this.log.info("send command");
-	// 			// Send response in callback if required
-	// 			if (obj.callback) this.sendTo(obj.from, obj.command, "Message received", obj.callback);
-	// 		}
-	// 	}
-	// }
 }
+
 if (require.main !== module) {
-	// Export the constructor in compact mode
 	module.exports = (options: Partial<utils.AdapterOptions> | undefined) => new Syrwater(options);
 } else {
-	// otherwise start the instance directly
 	(() => new Syrwater())();
 }
