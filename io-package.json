@@ -86,7 +86,8 @@
 	},
 	"native": {
 		"apiTimeout": 5,
-		"pollInterval": 60
+		"pollInterval": 60,
+		"devices": []
 	},
 	"objects": [],
 	"instanceObjects": []
