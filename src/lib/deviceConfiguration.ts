@@ -23,6 +23,8 @@ export interface SyrConfiguredDevice {
 	readonly host: string;
 	/** Selected device model profile. */
 	readonly model: SyrDeviceModelId;
+	/** Keep a sleep-capable device online instead of sending it to sleep after polling. */
+	readonly keepOnline?: boolean;
 }
 
 /** Runtime configuration used by the adapter. */
@@ -77,6 +79,10 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 
 			if (device.name !== undefined && typeof device.name !== "string") {
 				errors.push(`Device entry ${index + 1}: name must be text.`);
+			}
+
+			if (device.keepOnline !== undefined && typeof device.keepOnline !== "boolean") {
+				errors.push(`Device entry ${index + 1}: keep online must be a boolean value.`);
 			}
 		});
 	}
