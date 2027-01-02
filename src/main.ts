@@ -33,6 +33,7 @@ interface ManagedDevice {
 	identityConflictLogged: boolean;
 	connected: boolean;
 	serialNumber: string | undefined;
+	objectsInitializedFor: string | undefined;
 }
 
 interface DeviceApiPollResult {
@@ -107,6 +108,7 @@ class Syrwater extends utils.Adapter {
 				identityConflictLogged: false,
 				connected: false,
 				serialNumber: undefined,
+				objectsInitializedFor: undefined,
 				lastAdmSetAt: undefined,
 			};
 			this.managedDevices.set(host, managed);
@@ -312,21 +314,22 @@ class Syrwater extends utils.Adapter {
 	 */
 	private async persistDeviceReadResult(device: ManagedDevice, apiResult: DeviceApiPollResult): Promise<void> {
 		const deviceId = apiResult.deviceId;
-		await this.ensureManagedObject(
-			deviceId,
-			{
-				type: "device",
-				common: { name: device.name },
-				native: { host: device.host, manufacturer: "SYR", model: device.modelId },
-			},
-			DEVICE_COMMON_KEYS,
-			DEVICE_NATIVE_KEYS,
-		);
-		if (this.isUnloading()) {
-			return;
-		}
+		if (device.objectsInitializedFor !== deviceId) {
+			await this.ensureManagedObject(
+				deviceId,
+				{
+					type: "device",
+					common: { name: device.name },
+					native: { host: device.host, manufacturer: "SYR", model: device.modelId },
+				},
+				DEVICE_COMMON_KEYS,
+				DEVICE_NATIVE_KEYS,
+			);
+			if (this.isUnloading()) {
+				return;
+			}
 
-		await this.ensureManagedObject(
+			await this.ensureManagedObject(
 			deviceId + ".info",
 			{ type: "channel", common: { name: "Device information" }, native: {} },
 			CHANNEL_COMMON_KEYS,
@@ -357,17 +360,19 @@ class Syrwater extends utils.Adapter {
 			return;
 		}
 
-		await this.ensureManagedObject(
-			deviceId + ".info.firmwareVersion",
-			{
-				type: "state",
-				common: { name: "Firmware version", type: "string", role: "text", read: true, write: false },
-				native: {},
-			},
-			STATE_COMMON_KEYS,
-		);
-		if (this.isUnloading()) {
-			return;
+			await this.ensureManagedObject(
+				deviceId + ".info.firmwareVersion",
+				{
+					type: "state",
+					common: { name: "Firmware version", type: "string", role: "text", read: true, write: false },
+					native: {},
+				},
+				STATE_COMMON_KEYS,
+			);
+			if (this.isUnloading()) {
+				return;
+			}
+			device.objectsInitializedFor = deviceId;
 		}
 
 		await this.setStateChangedAndWait(deviceId + ".info.unreachable", false);
@@ -403,6 +408,9 @@ class Syrwater extends utils.Adapter {
 		managedNativeKeys: readonly string[] = [],
 	): Promise<void> {
 		const existing = await this.getObjectAsync(id);
+		if (this.isUnloading()) {
+			return;
+		}
 		if (!existing) {
 			await this.setObjectNotExists(id, definition);
 			return;
@@ -412,7 +420,10 @@ class Syrwater extends utils.Adapter {
 			throw new Error("Object " + id + " exists with type " + existing.type + "; expected " + definition.type + ".");
 		}
 
-		const existingCommon = existing.common as unknown as Record<string, unknown>;
+		const existingCommon =
+			typeof existing.common === "object" && existing.common !== null
+				? (existing.common as unknown as Record<string, unknown>)
+				: {};
 		const existingNative =
 			typeof existing.native === "object" && existing.native !== null
 				? (existing.native as Record<string, unknown>)
@@ -430,7 +441,7 @@ class Syrwater extends utils.Adapter {
 			managedCommonKeys,
 			managedNativeKeys,
 		);
-		if (!reconciled.changed) {
+		if (!reconciled.changed || this.isUnloading()) {
 			return;
 		}
 
