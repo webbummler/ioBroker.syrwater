@@ -12,5 +12,7 @@
 	"HTTP timeout must be an integer between 1 and 60 seconds.": "Der HTTP-Timeout muss eine ganze Zahl zwischen 1 und 60 Sekunden sein.",
 	"Polling interval": "Polling-Intervall",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Abstand zwischen abgeschlossenen Abfragezyklen je Gerät. Mindestens 10 Sekunden.",
-	"Polling interval must be an integer between 10 and 86400 seconds.": "Das Polling-Intervall muss eine ganze Zahl zwischen 10 und 86400 Sekunden sein."
+	"Polling interval must be an integer between 10 and 86400 seconds.": "Das Polling-Intervall muss eine ganze Zahl zwischen 10 und 86400 Sekunden sein.",
+	"Keep online": "Online halten",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Gilt nur für Modelle mit Schlafmodus. Wenn deaktiviert, werden diese Geräte nach jeder erfolgreichen Abfrage in den Schlafmodus versetzt."
 }
