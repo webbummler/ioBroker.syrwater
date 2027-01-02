@@ -43,6 +43,8 @@ class Syrwater extends utils.Adapter {
 	 * Validates configuration and starts one independent polling loop per configured device.
 	 */
 	private async onReady(): Promise<void> {
+		await this.setState("info.connection", false, true);
+
 		const errors = validateSyrAdapterConfig(this.config);
 		if (errors.length > 0) {
 			for (const error of errors) {
@@ -50,8 +52,6 @@ class Syrwater extends utils.Adapter {
 			}
 			return;
 		}
-
-		await this.updateInstanceConnectionState();
 
 		const initialPolls: Promise<void>[] = [];
 		for (const configuredDevice of this.config.devices) {
@@ -137,7 +137,7 @@ class Syrwater extends utils.Adapter {
 
 			const deviceId = serialNumber;
 			device.serialNumber = deviceId;
-			await this.setObjectNotExistsAsync(deviceId, {
+			await this.setObjectNotExists(deviceId, {
 				type: "device",
 				common: {
 					name: device.name,
@@ -148,13 +148,13 @@ class Syrwater extends utils.Adapter {
 					model: device.modelId,
 				},
 			});
-			await this.setObjectNotExistsAsync(`${deviceId}.info`, {
+			await this.setObjectNotExists(`${deviceId}.info`, {
 				type: "channel",
 				common: { name: "Device information" },
 				native: {},
 			});
-			await this.setObjectNotExistsAsync(`${deviceId}.info.unreachable`, createDeviceUnreachableStateObject());
-			await this.setObjectNotExistsAsync(`${deviceId}.info.serialNumber`, {
+			await this.setObjectNotExists(`${deviceId}.info.unreachable`, createDeviceUnreachableStateObject());
+			await this.setObjectNotExists(`${deviceId}.info.serialNumber`, {
 				type: "state",
 				common: {
 					name: "Serial number",
@@ -165,7 +165,7 @@ class Syrwater extends utils.Adapter {
 				},
 				native: {},
 			});
-			await this.setObjectNotExistsAsync(`${deviceId}.info.firmwareVersion`, {
+			await this.setObjectNotExists(`${deviceId}.info.firmwareVersion`, {
 				type: "state",
 				common: {
 					name: "Firmware version",
@@ -177,10 +177,10 @@ class Syrwater extends utils.Adapter {
 				native: {},
 			});
 
-			await this.setStateChangedAsync(`${deviceId}.info.unreachable`, false, true);
-			await this.setStateChangedAsync(`${deviceId}.info.serialNumber`, result.serialNumber, true);
+			await this.setStateChangedAndWait(`${deviceId}.info.unreachable`, false, true);
+			await this.setStateChangedAndWait(`${deviceId}.info.serialNumber`, result.serialNumber, true);
 			if (result.firmwareVersion !== null) {
-				await this.setStateChangedAsync(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
+				await this.setStateChangedAndWait(`${deviceId}.info.firmwareVersion`, result.firmwareVersion, true);
 			}
 			if (!device.connected) {
 				this.log.info(sanitizeLogMessage(`Connected to SYR device ${device.name} (${result.serialNumber}).`));
@@ -196,13 +196,7 @@ class Syrwater extends utils.Adapter {
 			device.connected = false;
 			await this.updateInstanceConnectionState();
 			if (device.serialNumber) {
-				try {
-					await this.setStateChangedAsync(`${device.serialNumber}.info.unreachable`, true, true);
-				} catch (stateError) {
-					this.log.debug(
-						sanitizeLogMessage(`Could not update unreachable state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`),
-					);
-				}
+				await this.setStateChangedAndWait(`${device.serialNumber}.info.unreachable`, true);
 			}
 			if (!device.failureLogged) {
 				this.log.warn(
@@ -231,17 +225,29 @@ class Syrwater extends utils.Adapter {
 	}
 
 	/**
+	 * Writes a state only when its value has changed and waits for the database callback.
+	 *
+	 * @param id - State ID relative to this adapter instance
+	 * @param value - Acknowledged value to write
+	 * @returns Resolves after the state write callback has completed
+	 */
+	private setStateChangedAndWait(id: string, value: ioBroker.StateValue): Promise<void> {
+		return new Promise(resolve => {
+			this.setStateChanged(id, value, true, error => {
+				if (error) {
+					this.log.warn(sanitizeLogMessage(`Failed to update state ${id}: ${error.message}`));
+				}
+				resolve();
+			});
+		});
+	}
+
+	/**
 	 * Updates the adapter instance connection state when at least one device is reachable.
 	 */
 	private async updateInstanceConnectionState(): Promise<void> {
 		const connected = [...this.managedDevices.values()].some(device => device.connected);
-		try {
-			await this.setStateChangedAsync("info.connection", connected, true);
-		} catch (error) {
-			this.log.warn(
-				sanitizeLogMessage(`Could not update adapter connection state: ${error instanceof Error ? error.message : String(error)}`),
-			);
-		}
+		await this.setStateChangedAndWait("info.connection", connected);
 	}
 
 	/**
