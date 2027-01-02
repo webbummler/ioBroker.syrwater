@@ -121,7 +121,8 @@ Please refer to the [`dev-server` documentation](https://github.com/ioBroker/dev
 
 ### **WORK IN PROGRESS**
 * (webbummler) initial release
-* (webbummler) ADD: document SYR device capabilities, API paths, serial-number identity and ADM requirements.
+* (webbummler) ADD: configure SYR devices by IP address and model, with validated HTTP timeout and polling interval.
+* (webbummler) ADD: establish per-device local API communication using `/get/all` and a configurable request-spacing parameter (default 2 seconds).
 
 ## License
 MIT License
