@@ -5,7 +5,7 @@ export { SYR_DEVICE_HOST_REGEX };
 
 /** Maximum number of configured SYR devices. */
 export const MAX_SYR_DEVICES = 84;
-/** Maximum number of HTTP requests that may be active across all configured devices. */
+/** Maximum active HTTP requests, preventing an unbounded burst during initial polling of up to 84 devices. */
 export const MAX_CONCURRENT_API_REQUESTS = 12;
 
 /** Default minimum time between API request starts for one device, in seconds. */
@@ -29,7 +29,7 @@ export const MAX_POLL_INTERVAL_SECONDS = 86_400;
 /** One manually configured SYR device. */
 export interface SyrConfiguredDevice {
 	/** Optional display name chosen by the user. */
-	readonly name: string;
+	readonly name?: string;
 	/** IPv4 address or hostname of the device. */
 	readonly host: string;
 	/** Selected device model profile. */

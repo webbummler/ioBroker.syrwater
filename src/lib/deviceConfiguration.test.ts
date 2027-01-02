@@ -68,6 +68,15 @@ describe("deviceConfiguration", () => {
 			pollInterval: 60,
 		});
 		assert.ok(errors.some(error => error.includes(`maximum of ${MAX_SYR_DEVICES} SYR devices`)));
+
+		assert.deepEqual(
+			validateSyrAdapterConfig({
+				devices: devices.slice(0, MAX_SYR_DEVICES),
+				apiTimeout: 5,
+				pollInterval: 60,
+			}),
+			[],
+		);
 	});
 
 	it("accepts an empty device list and valid global settings", () => {

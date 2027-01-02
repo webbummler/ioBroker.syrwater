@@ -112,7 +112,7 @@ class Syrwater extends utils.Adapter {
 				supportsSleepManagement: supportsSyrDeviceFeature(configuredDevice.model, "sleepManagement"),
 				keepOnline: configuredDevice.keepOnline === true,
 				host,
-				name: configuredDevice.name.trim() || model.name,
+				name: configuredDevice.name?.trim() || model.name,
 				timer: undefined,
 				failureLogged: false,
 				persistenceFailureLogged: false,

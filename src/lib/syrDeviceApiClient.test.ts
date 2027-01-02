@@ -182,11 +182,9 @@ describe("SyrDeviceApiClient", () => {
 				requestSignal = init?.signal;
 				requestStarted();
 				return new Promise<Response>((_resolve, reject) => {
-					requestSignal?.addEventListener(
-						"abort",
-						() => reject(new Error("Request aborted.")),
-						{ once: true },
-					);
+					requestSignal?.addEventListener("abort", () => reject(new Error("Request aborted.")), {
+						once: true,
+					});
 				});
 			},
 		});
@@ -251,19 +249,25 @@ describe("SyrDeviceApiClient", () => {
 		const startTimes: number[] = [];
 		const limiter = new SyrDeviceRequestLimiter(1);
 		let finishFirst!: () => void;
+		let notifyFirstStarted!: () => void;
+		const firstStarted = new Promise<void>(resolve => {
+			notifyFirstStarted = resolve;
+		});
 		const firstClient = new SyrDeviceApiClient({
 			host: "192.0.2.1",
 			apiPath: "trio",
 			timeoutMs: 5_000,
 			minimumRequestIntervalMs: 0,
 			requestLimiter: limiter,
-			fetchImplementation: () =>
-				new Promise<Response>(resolve => {
+			fetchImplementation: () => {
+				notifyFirstStarted();
+				return new Promise<Response>(resolve => {
 					finishFirst = () => {
 						now += 5_000;
 						resolve(new Response(JSON.stringify({ getSRN: "first", getVER: "1" })));
 					};
-				}),
+				});
+			},
 		});
 		const secondClient = new SyrDeviceApiClient({
 			host: "192.0.2.2",
@@ -282,9 +286,10 @@ describe("SyrDeviceApiClient", () => {
 			},
 		});
 		const blockingRequest = firstClient.getAll();
+		await firstStarted;
 		const firstDeviceRequest = secondClient.getAll();
 		const secondDeviceRequest = secondClient.getAll();
-		await Promise.resolve();
+		await new Promise<void>(resolve => setImmediate(resolve));
 		finishFirst();
 		await Promise.all([blockingRequest, firstDeviceRequest, secondDeviceRequest]);
 		assert.deepEqual(startTimes, [5_000, 7_000]);
