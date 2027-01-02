@@ -26,12 +26,13 @@ describe("SyrDeviceRequestLimiter", () => {
 		const limiter = new SyrDeviceRequestLimiter(1);
 		let releaseFirst!: () => void;
 		const first = limiter.runExclusive(
-			() => new Promise<void>(resolve => {
-				releaseFirst = resolve;
-			}),
+			() =>
+				new Promise<void>(resolve => {
+					releaseFirst = resolve;
+				}),
 		);
 		const controller = new AbortController();
-		const second = limiter.runExclusive(async () => undefined, controller.signal);
+		const second = limiter.runExclusive(() => Promise.resolve(undefined), controller.signal);
 
 		controller.abort();
 		await assert.rejects(second, { name: "AbortError" });

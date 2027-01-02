@@ -59,7 +59,7 @@ describe("deviceConfiguration", () => {
 
 	it("limits the configured device count to 84", () => {
 		const devices = Array.from({ length: MAX_SYR_DEVICES + 1 }, (_, index) => ({
-			host: "syr-" + index + ".local",
+			host: `syr-${index}.local`,
 			model: "trioDfrLs",
 		}));
 		const errors = validateSyrAdapterConfig({
@@ -67,7 +67,7 @@ describe("deviceConfiguration", () => {
 			apiTimeout: 5,
 			pollInterval: 60,
 		});
-		assert.ok(errors.some(error => error.includes("maximum of " + MAX_SYR_DEVICES + " SYR devices")));
+		assert.ok(errors.some(error => error.includes(`maximum of ${MAX_SYR_DEVICES} SYR devices`)));
 	});
 
 	it("accepts an empty device list and valid global settings", () => {

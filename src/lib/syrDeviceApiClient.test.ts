@@ -12,7 +12,8 @@ describe("SyrDeviceApiClient", () => {
 		const limiter = new SyrDeviceRequestLimiter(2);
 		let active = 0;
 		let maximumActive = 0;
-		const createClient = (host: string) => new SyrDeviceApiClient({
+		const createClient = (host: string): SyrDeviceApiClient =>
+			new SyrDeviceApiClient({
 			host,
 			apiPath: "trio",
 			timeoutMs: 5_000,
@@ -26,7 +27,7 @@ describe("SyrDeviceApiClient", () => {
 				return new Response(JSON.stringify({ getSRN: host, getVER: "1" }));
 			},
 		});
-		const clients = Array.from({ length: 6 }, (_, index) => createClient("syr-" + index + ".local"));
+		const clients = Array.from({ length: 6 }, (_, index) => createClient(`syr-${index}.local`));
 		await Promise.all(clients.map(client => client.getAll()));
 		assert.equal(maximumActive, 2);
 	});
@@ -181,7 +182,7 @@ describe("SyrDeviceApiClient", () => {
 				requestSignal = init?.signal;
 				requestStarted();
 				return new Promise<Response>((_resolve, reject) => {
-					requestSignal?.addEventListener("abort", () => reject(requestSignal?.reason), { once: true });
+					requestSignal?.addEventListener("abort", () => reject(new Error("Request aborted.")), { once: true });
 				});
 			},
 		});
@@ -207,7 +208,7 @@ describe("SyrDeviceApiClient", () => {
 				waitSignal = signal;
 				waitStarted();
 				return new Promise<void>((_resolve, reject) => {
-					signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+					signal.addEventListener("abort", () => reject(new Error("Wait aborted.")), { once: true });
 				});
 			},
 			fetchImplementation: () => Promise.resolve(new Response(JSON.stringify({ getSRN: "123", getVER: "134" }))),
@@ -239,6 +240,49 @@ describe("SyrDeviceApiClient", () => {
 		});
 		await Promise.all([client.getAll(), client.getAll()]);
 		assert.deepEqual(starts, [0, 2_000]);
+	});
+
+	it("measures the minimum interval from the actual request start after global queueing", async () => {
+		let now = 0;
+		const startTimes: number[] = [];
+		const limiter = new SyrDeviceRequestLimiter(1);
+		let finishFirst!: () => void;
+		const firstClient = new SyrDeviceApiClient({
+			host: "192.0.2.1",
+			apiPath: "trio",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 0,
+			requestLimiter: limiter,
+			fetchImplementation: () =>
+				new Promise<Response>(resolve => {
+					finishFirst = () => {
+						now += 5_000;
+						resolve(new Response(JSON.stringify({ getSRN: "first", getVER: "1" })));
+					};
+				}),
+		});
+		const secondClient = new SyrDeviceApiClient({
+			host: "192.0.2.2",
+			apiPath: "trio",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 2_000,
+			now: () => now,
+			requestLimiter: limiter,
+			wait: milliseconds => {
+				now += milliseconds;
+				return Promise.resolve();
+			},
+			fetchImplementation: () => {
+				startTimes.push(now);
+				return Promise.resolve(new Response(JSON.stringify({ getSRN: "second", getVER: "1" })));
+			},
+		});
+		const firstRequest = firstClient.getAll();
+		const secondRequest = secondClient.getAll();
+		await Promise.resolve();
+		finishFirst();
+		await Promise.all([firstRequest, secondRequest]);
+		assert.deepEqual(startTimes, [5_000]);
 	});
 
 	it("uses a device-specific request interval", async () => {

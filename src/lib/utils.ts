@@ -1,3 +1,15 @@
+/**
+ * Returns a standard Error for an aborted operation.
+ *
+ * Non-Error abort reasons are deliberately normalized so Promise rejections remain predictable.
+ *
+ * @param signal - Aborted operation signal.
+ * @returns The original Error reason or a standard AbortError.
+ */
+export function getAbortError(signal: AbortSignal): Error {
+	return signal.reason instanceof Error ? signal.reason : new Error("The operation was aborted.");
+}
+
 /** Options for validating a finite number. */
 export interface NumberValidationOptions {
 	/** Inclusive lower bound. */

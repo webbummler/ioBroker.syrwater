@@ -1,3 +1,5 @@
+import { getAbortError } from "./utils";
+
 /**
  * Limits the number of HTTP requests active across all configured SYR devices.
  *
@@ -45,7 +47,7 @@ export class SyrDeviceRequestLimiter {
 
 	private acquire(signal?: AbortSignal): Promise<() => void> {
 		if (signal?.aborted) {
-			return Promise.reject(getAbortReason(signal));
+			return Promise.reject(getAbortError(signal));
 		}
 		if (this.activeRequests < this.maximumConcurrentRequests) {
 			this.activeRequests++;
@@ -67,7 +69,7 @@ export class SyrDeviceRequestLimiter {
 						this.waiters.splice(index, 1);
 					}
 					signal.removeEventListener("abort", waiter.abortHandler!);
-					reject(getAbortReason(signal));
+					reject(getAbortError(signal));
 				};
 				signal.addEventListener("abort", waiter.abortHandler, { once: true });
 			}
@@ -94,7 +96,7 @@ export class SyrDeviceRequestLimiter {
 				waiter.signal.removeEventListener("abort", waiter.abortHandler);
 			}
 			if (waiter.signal?.aborted) {
-				waiter.reject(getAbortReason(waiter.signal));
+				waiter.reject(getAbortError(waiter.signal));
 				continue;
 			}
 			this.activeRequests++;
@@ -103,12 +105,3 @@ export class SyrDeviceRequestLimiter {
 	}
 }
 
-/**
- * Returns the reason associated with an aborted operation.
- *
- * @param signal - Aborted signal.
- * @returns Existing abort reason or a standard AbortError.
- */
-function getAbortReason(signal: AbortSignal): unknown {
-	return signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
-}

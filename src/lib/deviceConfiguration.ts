@@ -68,7 +68,7 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 		errors.push("The devices setting must be an array.");
 	} else {
 		if (devices.length > MAX_SYR_DEVICES) {
-			errors.push("A maximum of " + MAX_SYR_DEVICES + " SYR devices can be configured.");
+			errors.push(`A maximum of ${MAX_SYR_DEVICES} SYR devices can be configured.`);
 		}
 		const configuredHosts = new Set<string>();
 
@@ -152,4 +152,3 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-

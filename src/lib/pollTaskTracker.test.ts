@@ -6,7 +6,7 @@ describe("PollTaskTracker", () => {
 	it("waits until all tracked tasks have settled", async () => {
 		const tracker = new PollTaskTracker();
 		let finish!: () => void;
-		tracker.track(new Promise<void>(resolve => {
+		void tracker.track(new Promise<void>(resolve => {
 			finish = resolve;
 		}));
 		let completed = false;
@@ -24,23 +24,29 @@ describe("PollTaskTracker", () => {
 		const tracker = new PollTaskTracker();
 		let finishFirst!: () => void;
 		let finishSecond!: () => void;
-		tracker.track(new Promise<void>(resolve => {
+		void tracker.track(new Promise<void>(resolve => {
 			finishFirst = resolve;
 		}));
-		const waiting = tracker.waitForAll();
+		let completed = false;
+		const waiting = tracker.waitForAll().then(() => {
+			completed = true;
+		});
 		finishFirst();
-		tracker.track(new Promise<void>(resolve => {
-			finishSecond = resolve;
-		}));
+		void tracker.track(
+			new Promise<void>(resolve => {
+				finishSecond = resolve;
+			}),
+		);
 		await Promise.resolve();
+		assert.equal(completed, false);
 		finishSecond();
 		await waiting;
-		assert.ok(true);
+		assert.equal(completed, true);
 	});
 
 	it("removes rejected tasks after they settle", async () => {
 		const tracker = new PollTaskTracker();
-		tracker.track(Promise.reject(new Error("expected")));
+		void tracker.track(Promise.reject(new Error("expected")));
 		await assert.doesNotReject(tracker.waitForAll());
 	});
 });

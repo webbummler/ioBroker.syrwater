@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { isValidDeviceHost, isValidNumber, sanitizeLogMessage } from "./utils";
+import { getAbortError, isValidDeviceHost, isValidNumber, sanitizeLogMessage } from "./utils";
 
 describe("sanitizeLogMessage", () => {
 	it("replaces control characters and line separators", () => {
@@ -54,5 +54,19 @@ describe("isValidDeviceHost", () => {
 		]) {
 			assert.equal(isValidDeviceHost(value), false, `${value} should be rejected.`);
 		}
+	});
+});
+
+describe("getAbortError", () => {
+	it("preserves Error abort reasons and normalizes arbitrary reasons", () => {
+		const original = new Error("cancelled");
+		const errorController = new AbortController();
+		errorController.abort(original);
+		assert.equal(getAbortError(errorController.signal), original);
+
+		const reasonController = new AbortController();
+		reasonController.abort("cancelled");
+		assert.ok(getAbortError(reasonController.signal) instanceof Error);
+		assert.equal(getAbortError(reasonController.signal).message, "The operation was aborted.");
 	});
 });

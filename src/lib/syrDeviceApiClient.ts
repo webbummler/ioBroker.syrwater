@@ -1,6 +1,7 @@
 import { SYR_API_PORT } from "./deviceCapabilities";
 import { DEFAULT_API_REQUEST_INTERVAL_MS } from "./deviceConfiguration";
-import { SyrDeviceRequestLimiter } from "./syrDeviceRequestLimiter";
+import type { SyrDeviceRequestLimiter } from "./syrDeviceRequestLimiter";
+import { getAbortError } from "./utils";
 
 /** Parsed identity and original payload returned by the SYR /get/all endpoint. */
 export interface SyrDeviceReadResult {
@@ -59,27 +60,7 @@ export class SyrDeviceApiClient {
 		this.timeoutMs = options.timeoutMs;
 		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? DEFAULT_API_REQUEST_INTERVAL_MS;
 		this.fetchImplementation = options.fetchImplementation ?? fetch;
-		this.wait =
-			options.wait ??
-			((milliseconds: number, signal: AbortSignal) =>
-				new Promise<void>((resolve, reject) => {
-					if (signal.aborted) {
-						reject(signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" }));
-						return;
-					}
-					const timer = setTimeout(() => {
-						signal.removeEventListener("abort", onAbort);
-						resolve();
-					}, milliseconds);
-					const onAbort = (): void => {
-						clearTimeout(timer);
-						signal.removeEventListener("abort", onAbort);
-						reject(
-							signal.reason ?? Object.assign(new Error("The operation was aborted."), { name: "AbortError" }),
-						);
-					};
-					signal.addEventListener("abort", onAbort, { once: true });
-				}));
+		this.wait = options.wait ?? waitWithAbort;
 		this.now = options.now ?? Date.now;
 		this.requestLimiter = options.requestLimiter;
 	}
@@ -189,8 +170,9 @@ export class SyrDeviceApiClient {
 		handleResponse: (response: Response) => Promise<T>,
 		allowNotFound = false,
 	): Promise<T> {
-		return this.runExclusive(async () => {
+		return this.runExclusive(async markRequestStart => {
 			const performRequest = async (): Promise<T> => {
+				markRequestStart();
 				const signal = AbortSignal.any([AbortSignal.timeout(this.timeoutMs), this.abortController.signal]);
 				const response = await this.fetchImplementation(new URL(path, this.baseUrl), {
 					method: "GET",
@@ -219,7 +201,7 @@ export class SyrDeviceApiClient {
 	 * @param operation - HTTP operation to execute
 	 * @returns The operation result
 	 */
-	private async runExclusive<T>(operation: () => Promise<T>): Promise<T> {
+	private async runExclusive<T>(operation: (markRequestStart: () => void) => Promise<T>): Promise<T> {
 		const previous = this.queue;
 		let release!: () => void;
 		this.queue = new Promise<void>(resolve => {
@@ -227,12 +209,16 @@ export class SyrDeviceApiClient {
 		});
 
 		await previous;
-		const startedAt = this.now();
+		let startedAt: number | undefined;
+		const markRequestStart = (): void => {
+			startedAt ??= this.now();
+		};
 
 		try {
-			return await operation();
+			return await operation(markRequestStart);
 		} finally {
-			const remaining = this.minimumRequestIntervalMs - (this.now() - startedAt);
+			const remaining =
+				startedAt === undefined ? 0 : this.minimumRequestIntervalMs - (this.now() - startedAt);
 			try {
 				if (remaining > 0) {
 					await this.wait(remaining, this.abortController.signal);
@@ -252,4 +238,35 @@ export class SyrDeviceApiClient {
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Waits for a delay and rejects promptly when the owning client is aborted.
+ *
+ * @param milliseconds - Delay in milliseconds.
+ * @param signal - Client shutdown signal.
+ * @returns Resolves after the delay or rejects on abort.
+ */
+function waitWithAbort(milliseconds: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		if (signal.aborted) {
+			reject(getAbortError(signal));
+			return;
+		}
+
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const onAbort = (): void => {
+			if (timer !== undefined) {
+				clearTimeout(timer);
+			}
+			signal.removeEventListener("abort", onAbort);
+			reject(getAbortError(signal));
+		};
+
+		timer = setTimeout(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve();
+		}, milliseconds);
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
 }
