@@ -23,10 +23,11 @@ describe("SYR device capabilities", () => {
 		assert.deepEqual(Object.keys(SYR_DEVICE_MODELS), [...SYR_DEVICE_MODEL_IDS]);
 	});
 
-	it("uses the documented API path for every model", () => {
+	it("uses the documented API path and verified bulk-read support for every model", () => {
 		for (const id of SYR_DEVICE_MODEL_IDS) {
 			const model = getSyrDeviceModel(id);
 			assert.equal(typeof model.needsAdmForProtectedValues, "boolean");
+			assert.equal(model.bulkRead, "supported");
 			if ((SYR_PUBLIC_API_MODEL_IDS as readonly string[]).includes(id)) {
 				assert.equal(model.apiPath, id === "neoSoft2500" || id === "neoSoft5000" ? "neosoft" : "trio");
 				assert.ok(model.minimumFirmware);
