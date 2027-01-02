@@ -56,7 +56,7 @@ export class SyrDeviceApiClient {
 		this.fetchImplementation = options.fetchImplementation ?? fetch;
 		this.wait =
 			options.wait ??
-			(milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
+			((milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds)));
 		this.now = options.now ?? Date.now;
 	}
 
