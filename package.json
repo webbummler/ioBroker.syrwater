@@ -81,11 +81,8 @@
     "extension": [
       ".ts"
     ],
-    "require": [
-      "ts-node/register"
-    ],
-    "reporter": [
-      "text-summary",
+        "reporter": [
+      "text",
       "html"
     ],
     "sourceMap": true,
