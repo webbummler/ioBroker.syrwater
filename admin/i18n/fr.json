@@ -12,5 +12,7 @@
 	"HTTP timeout must be an integer between 1 and 60 seconds.": "Le délai HTTP doit être un nombre entier compris entre 1 et 60 secondes.",
 	"Polling interval": "Intervalle d’interrogation",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Délai entre deux cycles d’interrogation terminés pour chaque appareil. Minimum : 10 secondes.",
-	"Polling interval must be an integer between 10 and 86400 seconds.": "L’intervalle d’interrogation doit être un nombre entier compris entre 10 et 86400 secondes."
+	"Polling interval must be an integer between 10 and 86400 seconds.": "L’intervalle d’interrogation doit être un nombre entier compris entre 10 et 86400 secondes.",
+	"Keep online": "Garder en ligne",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "S'applique uniquement aux modèles prenant en charge le mode veille. Si cette option est désactivée, les appareils compatibles passent en veille après chaque interrogation réussie."
 }
