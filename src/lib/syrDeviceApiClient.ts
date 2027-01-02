@@ -217,8 +217,7 @@ export class SyrDeviceApiClient {
 		try {
 			return await operation(markRequestStart);
 		} finally {
-			const remaining =
-				startedAt === undefined ? 0 : this.minimumRequestIntervalMs - (this.now() - startedAt);
+			const remaining = startedAt === undefined ? 0 : this.minimumRequestIntervalMs - (this.now() - startedAt);
 			try {
 				if (remaining > 0) {
 					await this.wait(remaining, this.abortController.signal);
@@ -254,16 +253,18 @@ function waitWithAbort(milliseconds: number, signal: AbortSignal): Promise<void>
 			return;
 		}
 
-		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timerRef: { current?: ReturnType<typeof setTimeout> } = {};
 		const onAbort = (): void => {
-			if (timer !== undefined) {
-				clearTimeout(timer);
+			if (timerRef.current !== undefined) {
+				clearTimeout(timerRef.current);
+				timerRef.current = undefined;
 			}
 			signal.removeEventListener("abort", onAbort);
 			reject(getAbortError(signal));
 		};
 
-		timer = setTimeout(() => {
+		timerRef.current = setTimeout(() => {
+			timerRef.current = undefined;
 			signal.removeEventListener("abort", onAbort);
 			resolve();
 		}, milliseconds);

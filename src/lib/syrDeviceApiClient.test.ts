@@ -182,7 +182,11 @@ describe("SyrDeviceApiClient", () => {
 				requestSignal = init?.signal;
 				requestStarted();
 				return new Promise<Response>((_resolve, reject) => {
-					requestSignal?.addEventListener("abort", () => reject(new Error("Request aborted.")), { once: true });
+					requestSignal?.addEventListener(
+						"abort",
+						() => reject(new Error("Request aborted.")),
+						{ once: true },
+					);
 				});
 			},
 		});

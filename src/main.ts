@@ -419,10 +419,7 @@ class Syrwater extends utils.Adapter {
 			return;
 		}
 		if (apiResult.result.firmwareVersion !== null) {
-			await this.setStateChangedAndWait(
-				`${deviceId}.info.firmwareVersion`,
-				apiResult.result.firmwareVersion,
-			);
+			await this.setStateChangedAndWait(`${deviceId}.info.firmwareVersion`, apiResult.result.firmwareVersion);
 		}
 	}
 
@@ -487,28 +484,24 @@ class Syrwater extends utils.Adapter {
 	 */
 	private waitForRequestInterval(milliseconds: number, signal: AbortSignal): Promise<void> {
 		return new Promise((resolve, reject) => {
-			let timer: ioBroker.Timeout | undefined;
-			let onAbort: () => void;
-
-			const cleanup = (): void => {
-				if (timer !== undefined) {
-					this.clearTimeout(timer);
-				}
-				signal.removeEventListener("abort", onAbort);
-			};
-
-			onAbort = (): void => {
-				cleanup();
-				reject(getAbortError(signal));
-			};
-
 			if (signal.aborted) {
 				reject(getAbortError(signal));
 				return;
 			}
+
+			const timerRef: { current?: ioBroker.Timeout } = {};
+			const onAbort = (): void => {
+				if (timerRef.current !== undefined) {
+					this.clearTimeout(timerRef.current);
+					timerRef.current = undefined;
+				}
+				signal.removeEventListener("abort", onAbort);
+				reject(getAbortError(signal));
+			};
+
 			signal.addEventListener("abort", onAbort, { once: true });
-			timer = this.setTimeout(() => {
-				timer = undefined;
+			timerRef.current = this.setTimeout(() => {
+				timerRef.current = undefined;
 				signal.removeEventListener("abort", onAbort);
 				resolve();
 			}, milliseconds);
