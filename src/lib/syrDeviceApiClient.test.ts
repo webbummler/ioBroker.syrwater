@@ -38,9 +38,7 @@ describe("SyrDeviceApiClient", () => {
 				minimumRequestIntervalMs: 0,
 				fetchImplementation: input => {
 					requestedUrl = getRequestedUrl(input);
-					return Promise.resolve(
-						new Response(JSON.stringify({ SRN: "123456789", VER: "1.2" })),
-					);
+					return Promise.resolve(new Response(JSON.stringify({ SRN: "123456789", VER: "1.2" })));
 				},
 			});
 			const result = await client.getAll();
@@ -65,7 +63,9 @@ describe("SyrDeviceApiClient", () => {
 			fetchImplementation: input => {
 				requestedUrls.push(getRequestedUrl(input));
 				const response = responses.shift();
-				if (!response) throw new Error("Unexpected request.");
+				if (!response) {
+					throw new Error("Unexpected request.");
+				}
 				return Promise.resolve(response);
 			},
 		});
