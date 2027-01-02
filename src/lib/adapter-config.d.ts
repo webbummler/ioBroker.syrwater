@@ -5,6 +5,7 @@ interface SyrConfiguredDeviceConfig {
 	name: string;
 	host: string;
 	model: import("./deviceCapabilities").SyrDeviceModelId;
+	keepOnline?: boolean;
 }
 
 // Augment the globally declared type ioBroker.AdapterConfig
