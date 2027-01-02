@@ -103,7 +103,7 @@ class Syrwater extends utils.Adapter {
 		try {
 			if (
 				device.readAccessMode !== "none" &&
-				shouldRefreshSyrAccessMode(device.lastAccessModeSetAt, Date.now())
+				shouldRefreshSyrAccessMode(device.readAccessMode, device.lastAccessModeSetAt, Date.now())
 			) {
 				// Retry on the next poll if the access-mode request fails.
 				device.lastAccessModeSetAt = undefined;
