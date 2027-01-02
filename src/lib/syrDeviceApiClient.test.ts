@@ -142,6 +142,28 @@ describe("SyrDeviceApiClient", () => {
 		assert.deepEqual(starts, [0, 2_000]);
 	});
 
+	it("uses a device-specific request interval", async () => {
+		let now = 0;
+		const starts: number[] = [];
+		const client = new SyrDeviceApiClient({
+			host: "192.0.2.10",
+			apiPath: "trio",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 5_000,
+			now: () => now,
+			wait: milliseconds => {
+				now += milliseconds;
+				return Promise.resolve();
+			},
+			fetchImplementation: () => {
+				starts.push(now);
+				return Promise.resolve(new Response(JSON.stringify({ getSRN: "123", getVER: "134" })));
+			},
+		});
+		await Promise.all([client.getAll(), client.getAll()]);
+		assert.deepEqual(starts, [0, 5_000]);
+	});
+
 	it("does not add an extra wait when the request itself takes longer than the interval", async () => {
 		let now = 0;
 		let waitCalls = 0;

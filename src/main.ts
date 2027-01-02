@@ -8,7 +8,8 @@ import {
 	type SyrDeviceAccessMode,
 	type SyrDeviceModelId,
 } from "./lib/deviceCapabilities";
-import { DEFAULT_API_REQUEST_INTERVAL_MS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
+import { DEFAULT_API_REQUEST_INTERVAL_SECONDS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
+import { shouldRefreshSyrAccessMode } from "./lib/accessModeSession";
 import { createDeviceUnreachableStateObject } from "./lib/deviceStatus";
 import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
 
@@ -19,6 +20,7 @@ interface ManagedDevice {
 	readonly supportsSleepManagement: boolean;
 	readonly keepOnline: boolean;
 	readonly host: string;
+	lastAccessModeSetAt: number | undefined;
 	readonly name: string;
 	timer: ioBroker.Timeout | undefined;
 	failureLogged: boolean;
@@ -59,7 +61,8 @@ class Syrwater extends utils.Adapter {
 				host,
 				apiPath: model.apiPath,
 				timeoutMs: this.config.apiTimeout * 1_000,
-				minimumRequestIntervalMs: DEFAULT_API_REQUEST_INTERVAL_MS,
+				minimumRequestIntervalMs:
+					(configuredDevice.minimumRequestInterval ?? DEFAULT_API_REQUEST_INTERVAL_SECONDS) * 1_000,
 				wait: milliseconds =>
 					new Promise(resolve => {
 						this.setTimeout(resolve, milliseconds);
@@ -79,6 +82,7 @@ class Syrwater extends utils.Adapter {
 				sleepFailureLogged: false,
 				connected: false,
 				serialNumber: undefined,
+				lastAccessModeSetAt: undefined,
 			};
 			this.managedDevices.set(host, managed);
 			void this.pollDevice(host, managed);
@@ -97,8 +101,14 @@ class Syrwater extends utils.Adapter {
 		}
 
 		try {
-			if (device.readAccessMode !== "none") {
+			if (
+				device.readAccessMode !== "none" &&
+				shouldRefreshSyrAccessMode(device.lastAccessModeSetAt, Date.now())
+			) {
+				// Retry on the next poll if the access-mode request fails.
+				device.lastAccessModeSetAt = undefined;
 				await device.client.setAccessMode(device.readAccessMode);
+				device.lastAccessModeSetAt = Date.now();
 			}
 
 			const result = await device.client.getAll();
@@ -113,6 +123,9 @@ class Syrwater extends utils.Adapter {
 						);
 						device.sleepFailureLogged = true;
 					}
+				} finally {
+					// Sleeping may end the active access mode; request it again before the next poll.
+					device.lastAccessModeSetAt = undefined;
 				}
 			}
 			const serialNumber = result.serialNumber.replace(/[.\s]+/g, "_");
@@ -174,6 +187,10 @@ class Syrwater extends utils.Adapter {
 			device.failureLogged = false;
 			await this.updateInstanceConnectionState();
 		} catch (error) {
+			// A failed poll may indicate that the device no longer accepts the cached access mode.
+			if (device.readAccessMode !== "none") {
+				device.lastAccessModeSetAt = undefined;
+			}
 			device.connected = false;
 			await this.updateInstanceConnectionState();
 			if (device.serialNumber) {

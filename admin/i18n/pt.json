@@ -13,6 +13,9 @@
 	"Polling interval": "Intervalo de consulta",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Intervalo entre ciclos de consulta concluídos para cada dispositivo. Mínimo de 10 segundos.",
 	"Polling interval must be an integer between 10 and 86400 seconds.": "O intervalo de consulta deve ser um número inteiro entre 10 e 86400 segundos.",
+	"Minimum API request interval": "Intervalo mínimo entre pedidos à API",
+	"Minimum time between the starts of consecutive API requests to this device.": "Tempo mínimo entre o início de pedidos consecutivos à API deste dispositivo.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "O intervalo mínimo entre pedidos à API deve ser um número inteiro entre 1 e 60 segundos.",
 	"Keep online": "Manter online",
 	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Aplica-se apenas aos modelos com suporte ao modo de suspensão. Quando desativado, os dispositivos compatíveis entram em suspensão após cada leitura bem-sucedida."
 }

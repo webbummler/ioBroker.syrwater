@@ -13,6 +13,9 @@
 	"Polling interval": "Интервал опроса",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Интервал между завершёнными циклами опроса каждого устройства. Минимум — 10 секунд.",
 	"Polling interval must be an integer between 10 and 86400 seconds.": "Интервал опроса должен быть целым числом от 10 до 86400 секунд.",
+	"Minimum API request interval": "Минимальный интервал между запросами API",
+	"Minimum time between the starts of consecutive API requests to this device.": "Минимальное время между началом последовательных запросов API к этому устройству.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "Минимальный интервал между запросами API должен быть целым числом от 1 до 60 секунд.",
 	"Keep online": "Оставаться в сети",
 	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "Применяется только к моделям с поддержкой спящего режима. Если параметр отключён, поддерживаемые устройства переходят в спящий режим после каждого успешного опроса."
 }

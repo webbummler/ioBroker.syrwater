@@ -13,6 +13,9 @@
 	"Polling interval": "Intervalle d’interrogation",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "Délai entre deux cycles d’interrogation terminés pour chaque appareil. Minimum : 10 secondes.",
 	"Polling interval must be an integer between 10 and 86400 seconds.": "L’intervalle d’interrogation doit être un nombre entier compris entre 10 et 86400 secondes.",
+	"Minimum API request interval": "Intervalle minimal entre les requêtes API",
+	"Minimum time between the starts of consecutive API requests to this device.": "Durée minimale entre le début de deux requêtes API consécutives vers cet appareil.",
+	"Minimum API request interval must be an integer between 1 and 60 seconds.": "L’intervalle minimal entre les requêtes API doit être un nombre entier compris entre 1 et 60 secondes.",
 	"Keep online": "Garder en ligne",
 	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "S'applique uniquement aux modèles prenant en charge le mode veille. Si cette option est désactivée, les appareils compatibles passent en veille après chaque interrogation réussie."
 }

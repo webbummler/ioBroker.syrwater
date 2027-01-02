@@ -1,7 +1,13 @@
 import { isSyrDeviceModelId, type SyrDeviceModelId } from "./deviceCapabilities";
 
-/** Default minimum time reserved by each device API mutex between request starts. */
-export const DEFAULT_API_REQUEST_INTERVAL_MS = 2_000;
+/** Default minimum time between API request starts for one device, in seconds. */
+export const DEFAULT_API_REQUEST_INTERVAL_SECONDS = 2;
+/** Default minimum time between API request starts for one device, in milliseconds. */
+export const DEFAULT_API_REQUEST_INTERVAL_MS = DEFAULT_API_REQUEST_INTERVAL_SECONDS * 1_000;
+/** Minimum configurable API request interval in seconds. */
+export const MIN_API_REQUEST_INTERVAL_SECONDS = 1;
+/** Maximum configurable API request interval in seconds. */
+export const MAX_API_REQUEST_INTERVAL_SECONDS = 60;
 
 /** Regular expression for the IPv4 address or hostname format accepted by Admin. */
 export const SYR_DEVICE_HOST_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/;
@@ -23,6 +29,8 @@ export interface SyrConfiguredDevice {
 	readonly host: string;
 	/** Selected device model profile. */
 	readonly model: SyrDeviceModelId;
+	/** Minimum time between API request starts for this device, in seconds. */
+	readonly minimumRequestInterval?: number;
 	/** Keep a sleep-capable device online instead of sending it to sleep after polling. */
 	readonly keepOnline?: boolean;
 }
@@ -79,6 +87,19 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 
 			if (device.name !== undefined && typeof device.name !== "string") {
 				errors.push(`Device entry ${index + 1}: name must be text.`);
+			}
+
+			if (
+				device.minimumRequestInterval !== undefined &&
+				!isIntegerInRange(
+					device.minimumRequestInterval,
+					MIN_API_REQUEST_INTERVAL_SECONDS,
+					MAX_API_REQUEST_INTERVAL_SECONDS,
+				)
+			) {
+				errors.push(
+					`Device entry ${index + 1}: minimum API request interval must be an integer between ${MIN_API_REQUEST_INTERVAL_SECONDS} and ${MAX_API_REQUEST_INTERVAL_SECONDS} seconds.`,
+				);
 			}
 
 			if (device.keepOnline !== undefined && typeof device.keepOnline !== "boolean") {

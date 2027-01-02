@@ -11,14 +11,14 @@
 					"type": "text",
 					"attr": "name",
 					"title": "Name",
-					"width": "20%",
+					"width": "15%",
 					"default": ""
 				},
 				{
 					"type": "text",
 					"attr": "host",
 					"title": "IP address or hostname",
-					"width": "30%",
+					"width": "25%",
 					"default": "",
 					"validator": "!!data.host && (typeof data.host === 'string') && /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(data.host.trim())",
 					"validatorErrorText": "Enter a valid IPv4 address or hostname.",
@@ -28,7 +28,7 @@
 					"type": "select",
 					"attr": "model",
 					"title": "Model",
-					"width": "35%",
+					"width": "28%",
 					"options": [
 						{
 							"label": "TRIO Lock",
@@ -82,6 +82,21 @@
 					"default": "",
 					"validator": "!!data.model",
 					"validatorErrorText": "Select a SYR device model.",
+					"validatorNoSaveOnError": true
+				},
+				{
+					"type": "number",
+					"attr": "minimumRequestInterval",
+					"title": "Minimum API request interval",
+					"width": "17%",
+					"min": 1,
+					"max": 60,
+					"step": 1,
+					"unit": "Seconds",
+					"default": 2,
+					"help": "Minimum time between the starts of consecutive API requests to this device.",
+					"validator": "Number.isInteger(data.minimumRequestInterval) && data.minimumRequestInterval >= 1 && data.minimumRequestInterval <= 60",
+					"validatorErrorText": "Minimum API request interval must be an integer between 1 and 60 seconds.",
 					"validatorNoSaveOnError": true
 				},
 				{

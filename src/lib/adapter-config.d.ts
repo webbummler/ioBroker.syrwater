@@ -5,6 +5,8 @@ interface SyrConfiguredDeviceConfig {
 	name: string;
 	host: string;
 	model: import("./deviceCapabilities").SyrDeviceModelId;
+	/** Minimum time between API request starts for this device, in seconds. */
+	minimumRequestInterval?: number;
 	/** Keep a sleep-capable device online instead of sending it to sleep after polling. */
 	keepOnline?: boolean;
 }

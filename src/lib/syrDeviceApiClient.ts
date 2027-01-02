@@ -1,4 +1,5 @@
 import { SYR_API_PORT, type SyrDeviceAccessMode } from "./deviceCapabilities";
+import { DEFAULT_API_REQUEST_INTERVAL_MS } from "./deviceConfiguration";
 
 /** Parsed identity and original payload returned by the SYR /get/all endpoint. */
 export interface SyrDeviceReadResult {
@@ -51,7 +52,7 @@ export class SyrDeviceApiClient {
 	public constructor(options: SyrDeviceApiClientOptions) {
 		this.baseUrl = new URL(`http://${options.host}:${SYR_API_PORT}/${options.apiPath}/`);
 		this.timeoutMs = options.timeoutMs;
-		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? 2_000;
+		this.minimumRequestIntervalMs = options.minimumRequestIntervalMs ?? DEFAULT_API_REQUEST_INTERVAL_MS;
 		this.fetchImplementation = options.fetchImplementation ?? fetch;
 		this.wait =
 			options.wait ?? ((milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds)));

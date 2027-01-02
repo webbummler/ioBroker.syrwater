@@ -3,13 +3,31 @@ import { describe, it } from "mocha";
 import adminConfig from "../../admin/jsonConfig.json";
 import {
 	DEFAULT_API_REQUEST_INTERVAL_MS,
+	DEFAULT_API_REQUEST_INTERVAL_SECONDS,
 	SYR_DEVICE_HOST_REGEX,
 	validateSyrAdapterConfig,
 } from "./deviceConfiguration";
 
 describe("deviceConfiguration", () => {
 	it("uses a two-second default API request interval", () => {
+		assert.equal(DEFAULT_API_REQUEST_INTERVAL_SECONDS, 2);
 		assert.equal(DEFAULT_API_REQUEST_INTERVAL_MS, 2_000);
+	});
+
+	it("defines the per-device API request interval in Admin with a two-second default", () => {
+		const requestIntervalSetting = (
+			adminConfig.items.devices.items as {
+				attr: string;
+				type?: string;
+				default?: number;
+				min?: number;
+				max?: number;
+			}[]
+		).find(item => item.attr === "minimumRequestInterval");
+		assert.equal(requestIntervalSetting?.type, "number");
+		assert.equal(requestIntervalSetting?.default, 2);
+		assert.equal(requestIntervalSetting?.min, 1);
+		assert.equal(requestIntervalSetting?.max, 60);
 	});
 
 	it("leaves the model selection empty until the user chooses a model", () => {
@@ -120,13 +138,14 @@ describe("deviceConfiguration", () => {
 
 	it("rejects unknown models and invalid numeric settings", () => {
 		const errors = validateSyrAdapterConfig({
-			devices: [{ host: "192.0.2.10", model: "unknown" }],
+			devices: [{ host: "192.0.2.10", model: "unknown", minimumRequestInterval: 0 }],
 			apiTimeout: 0,
 			pollInterval: 9,
 		});
 		assert.ok(errors.some(error => error.includes("supported SYR model")));
 		assert.ok(errors.some(error => error.includes("HTTP timeout")));
 		assert.ok(errors.some(error => error.includes("Polling interval")));
+		assert.ok(errors.some(error => error.includes("minimum API request interval")));
 	});
 
 	it("rejects non-object configuration and non-array device lists", () => {
