@@ -2,25 +2,99 @@
 	"i18n": true,
 	"type": "panel",
 	"items": {
-		"option1": {
-			"type": "checkbox",
-			"label": "option1",
-			"newLine": true,
+		"devices": {
+			"type": "table",
+			"label": "SYR devices",
+			"help": "Configure SYR devices manually. Use the IP address of each device and select its exact model. The adapter reads the serial number from the device and uses it as the stable device identity.",
+			"items": [
+				{
+					"type": "text",
+					"attr": "name",
+					"title": "Name",
+					"width": "25%",
+					"default": ""
+				},
+				{
+					"type": "text",
+					"attr": "ip",
+					"title": "IP address",
+					"width": "35%",
+					"default": "",
+					"validator": "!!data.ip && (typeof data.ip === 'string') && (function(value) { const parts = value.split('.'); return parts.length === 4 && parts.every(part => /^\\d{1,3}$/.test(part) && Number(part) <= 255) || value.includes(':') && /^[0-9a-fA-F:]+$/.test(value); })(data.ip.trim())",
+					"validatorErrorText": "Enter a valid IPv4 or IPv6 address.",
+					"validatorNoSaveOnError": true
+				},
+				{
+					"type": "select",
+					"attr": "model",
+					"title": "Model",
+					"width": "40%",
+					"options": [
+						{ "label": "TRIO Lock", "value": "trioLock" },
+						{ "label": "SafeTech Lock", "value": "safeTechLock" },
+						{ "label": "AC 3200", "value": "ac3200" },
+						{ "label": "AC 3228", "value": "ac3228" },
+						{ "label": "RSA", "value": "rsa" },
+						{ "label": "TRIO DFR LS", "value": "trioDfrLs" },
+						{ "label": "SafeTech+", "value": "safeTechPlus" },
+						{ "label": "NeoSoft 2500", "value": "neoSoft2500" },
+						{ "label": "NeoSoft 5000", "value": "neoSoft5000" },
+						{ "label": "SafeTech Connect 2422", "value": "safeTechConnect2422" },
+						{ "label": "POLYGONVATRO Water Monitor", "value": "polygonvatro" },
+						{ "label": "SafeFloor Connect (accessory)", "value": "safeFloorConnect" }
+					],
+					"default": "trioDfrLs",
+					"validator": "!!data.model",
+					"validatorErrorText": "Select a SYR device model.",
+					"validatorNoSaveOnError": true
+				}
+			],
+			"uniqueColumns": ["ip"],
+			"compact": true,
+			"useCardFor": ["xs"],
+			"titleAttribute": "name",
 			"xs": 12,
 			"sm": 12,
-			"md": 6,
-			"lg": 4,
-			"xl": 4
+			"md": 12,
+			"lg": 12,
+			"xl": 12
 		},
-		"option2": {
-			"type": "text",
-			"label": "option2",
-			"newLine": true,
+		"apiTimeout": {
+			"type": "number",
+			"label": "HTTP timeout",
+			"help": "Maximum time to wait for a response from one SYR device.",
+			"min": 1,
+			"max": 60,
+			"step": 1,
+			"unit": "Seconds",
+			"default": 5,
+			"validator": "Number.isInteger(data.apiTimeout) && data.apiTimeout >= 1 && data.apiTimeout <= 60",
+			"validatorErrorText": "HTTP timeout must be an integer between 1 and 60 seconds.",
+			"validatorNoSaveOnError": true,
 			"xs": 12,
 			"sm": 12,
 			"md": 6,
-			"lg": 4,
-			"xl": 4
+			"lg": 6,
+			"xl": 6
+		},
+		"pollInterval": {
+			"newLine": true,
+			"type": "number",
+			"label": "Polling interval",
+			"help": "Delay between completed polling cycles for each device. The minimum is 10 seconds.",
+			"min": 10,
+			"max": 86400,
+			"step": 1,
+			"unit": "Seconds",
+			"default": 60,
+			"validator": "Number.isInteger(data.pollInterval) && data.pollInterval >= 10 && data.pollInterval <= 86400",
+			"validatorErrorText": "Polling interval must be an integer between 10 and 86400 seconds.",
+			"validatorNoSaveOnError": true,
+			"xs": 12,
+			"sm": 12,
+			"md": 6,
+			"lg": 6,
+			"xl": 6
 		}
 	}
 }
