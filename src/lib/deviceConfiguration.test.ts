@@ -22,7 +22,7 @@ describe("deviceConfiguration", () => {
 		assert.ok(modelSetting);
 		assert.equal(modelSetting.default, "");
 		assert.equal(keepOnlineSetting?.type, "checkbox");
-		assert.equal(keepOnlineSetting?.default, false);
+		assert.equal(keepOnlineSetting.default, false);
 	});
 
 	it("keeps the Admin host validator aligned with runtime validation", () => {
