@@ -121,6 +121,7 @@ Please refer to the [`dev-server` documentation](https://github.com/ioBroker/dev
 
 ### **WORK IN PROGRESS**
 * (webbummler) initial release
+* (webbummler) ADD: document SYR device capabilities, API paths, serial-number identity and ADM requirements.
 
 ## License
 MIT License

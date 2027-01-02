@@ -9,6 +9,7 @@ export default [
 		ignores: [
 			'.dev-server/',
 			'.vscode/',
+			"coverage/",
 			'*.test.js',
 			'test/**/*.js',
 			'*.config.mjs',
