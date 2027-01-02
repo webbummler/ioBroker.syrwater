@@ -23,10 +23,10 @@ describe("SYR device capabilities", () => {
 		assert.deepEqual(Object.keys(SYR_DEVICE_MODELS), [...SYR_DEVICE_MODEL_IDS]);
 	});
 
-	it("uses the documented API path and records bulk-read verification per model", () => {
+	it("defines a shared API path and access mode for every device profile", () => {
 		for (const id of SYR_DEVICE_MODEL_IDS) {
 			const model = getSyrDeviceModel(id);
-			assert.equal(typeof model.needsAdmForProtectedValues, "boolean");
+			assert.ok(["none", "service", "factory"].includes(model.readAccessMode));
 
 			if ((SYR_PUBLIC_API_MODEL_IDS as readonly string[]).includes(id)) {
 				assert.equal(model.apiPath, id === "neoSoft2500" || id === "neoSoft5000" ? "neosoft" : "trio");
@@ -35,8 +35,6 @@ describe("SYR device capabilities", () => {
 				assert.equal(model.minimumFirmware, null);
 			}
 		}
-		assert.equal(getSyrDeviceModel("trioDfrLs").bulkRead, "supported");
-		assert.equal(getSyrDeviceModel("trioLock").bulkRead, "unverified");
 	});
 
 	it("uses one shared API port and identifies devices by serial number", () => {
@@ -48,12 +46,13 @@ describe("SYR device capabilities", () => {
 		assert.ok(SYR_ADDITIONAL_API_COMMANDS.includes(SYR_SERIAL_NUMBER_COMMAND));
 	});
 
-	it("marks ADM requirements only on profiles that need protected-value access", () => {
+	it("declares the access mode required by each device family", () => {
 		for (const id of SYR_PUBLIC_API_MODEL_IDS) {
-			assert.equal(getSyrDeviceModel(id).needsAdmForProtectedValues, false);
+			assert.equal(getSyrDeviceModel(id).readAccessMode, "none");
 		}
-		assert.equal(getSyrDeviceModel("safeTechConnect2422").needsAdmForProtectedValues, true);
-		assert.equal(getSyrDeviceModel("polygonvatro").needsAdmForProtectedValues, true);
+		assert.equal(getSyrDeviceModel("safeTechConnect2422").readAccessMode, "service");
+		assert.equal(getSyrDeviceModel("polygonvatro").readAccessMode, "service");
+		assert.equal(getSyrDeviceModel("safeFloorConnect").readAccessMode, "factory");
 	});
 
 	it("reports only documented product-specific functions", () => {
@@ -110,20 +109,20 @@ describe("SYR device capabilities", () => {
 		const safeTech = getSyrDeviceModel("safeTechConnect2422");
 		const polygonvatro = getSyrDeviceModel("polygonvatro");
 		assert.equal(safeTech.apiPath, "safe-tec");
-		assert.equal(safeTech.needsAdmForProtectedValues, true);
-		assert.equal(safeTech.bulkRead, "supported");
+		assert.equal(safeTech.readAccessMode, "service");
 		assert.equal(polygonvatro.apiPath, "safe-tec");
 		assert.equal(supportsSyrDeviceFeature("polygonvatro", "waterQualitySensors"), false);
 		assert.ok(SYR_ADDITIONAL_API_COMMANDS.includes("FSL"));
 	});
 
-	it("models SafeFloor as a separate accessory API with individual polling", () => {
+	it("uses the shared polling flow and declares SafeFloor access and sleep capabilities", () => {
 		const floorSensor = getSyrDeviceModel("safeFloorConnect");
+		assert.equal(floorSensor.name, "SafeFloor Connect");
 		assert.equal(floorSensor.apiPath, "floorsensor");
-		assert.equal(floorSensor.bulkRead, "not-used");
-		assert.equal(floorSensor.needsAdmForProtectedValues, false);
+		assert.equal(floorSensor.readAccessMode, "factory");
 		assert.equal(supportsSyrDeviceFeature("safeFloorConnect", "network"), false);
 		assert.equal(supportsSyrDeviceFeature("safeFloorConnect", "batteryMonitoring"), true);
+		assert.equal(supportsSyrDeviceFeature("safeFloorConnect", "sleepManagement"), true);
 	});
 
 	it("keeps write support explicit for the telemetry commands that allow it", () => {
