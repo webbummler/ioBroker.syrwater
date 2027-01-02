@@ -3,8 +3,7 @@
  */
 import * as utils from "@iobroker/adapter-core";
 import { getSyrDeviceModel, type SyrDeviceModelId } from "./lib/deviceCapabilities";
-import { validateSyrAdapterConfig } from "./lib/deviceConfiguration";
-import { DEFAULT_API_REQUEST_INTERVAL_MS } from "./lib/deviceConfiguration";
+import { DEFAULT_API_REQUEST_INTERVAL_MS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
 import { SyrDeviceApiClient } from "./lib/syrDeviceApiClient";
 
 interface ManagedDevice {
@@ -41,10 +40,14 @@ class Syrwater extends utils.Adapter {
 			return;
 		}
 
+		await this.updateInstanceConnectionState();
+
 		for (const configuredDevice of this.config.devices) {
 			const model = getSyrDeviceModel(configuredDevice.model);
-			if (model.bulkRead !== "supported") {
-				this.log.warn(`Polling for ${model.name} is not available yet because this profile uses individual API commands.`);
+			if (model.bulkRead !== "supported" || model.needsAdmForProtectedValues) {
+				this.log.warn(
+					`Polling for ${model.name} is not available yet because its bulk-read or ADM behavior is not implemented for this initial connection step.`,
+				);
 				continue;
 			}
 			const client = new SyrDeviceApiClient({
@@ -162,7 +165,9 @@ class Syrwater extends utils.Adapter {
 				try {
 					await this.setStateChangedAsync(`${device.serialNumber}.info.connection`, false, true);
 				} catch (stateError) {
-					this.log.debug(`Could not update connection state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`);
+					this.log.debug(
+						`Could not update connection state for ${device.name}: ${stateError instanceof Error ? stateError.message : String(stateError)}`,
+					);
 				}
 			}
 			if (!device.failureLogged) {
@@ -185,7 +190,13 @@ class Syrwater extends utils.Adapter {
 	 */
 	private async updateInstanceConnectionState(): Promise<void> {
 		const connected = [...this.managedDevices.values()].some(device => device.connected);
-		await this.setStateChangedAsync("info.connection", connected, true);
+		try {
+			await this.setStateChangedAsync("info.connection", connected, true);
+		} catch (error) {
+			this.log.warn(
+				`Could not update adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
 	}
 
 	/**
@@ -195,14 +206,17 @@ class Syrwater extends utils.Adapter {
 	 */
 	private onUnload(callback: () => void): void {
 		this.unloading = true;
-		for (const device of this.managedDevices.values()) {
-			if (device.timer !== undefined) {
-				this.clearTimeout(device.timer);
-				device.timer = undefined;
+		try {
+			for (const device of this.managedDevices.values()) {
+				if (device.timer !== undefined) {
+					this.clearTimeout(device.timer);
+					device.timer = undefined;
+				}
 			}
+			this.managedDevices.clear();
+		} finally {
+			callback();
 		}
-		this.managedDevices.clear();
-		callback();
 	}
 }
 
