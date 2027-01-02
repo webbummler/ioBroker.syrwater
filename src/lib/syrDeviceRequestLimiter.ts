@@ -37,7 +37,7 @@ export class SyrDeviceRequestLimiter {
 		const release = await this.acquire(signal);
 		try {
 			if (signal?.aborted) {
-				throw getAbortReason(signal);
+				throw getAbortError(signal);
 			}
 			return await operation();
 		} finally {
