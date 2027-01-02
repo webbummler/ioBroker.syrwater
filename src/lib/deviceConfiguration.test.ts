@@ -12,6 +12,13 @@ describe("deviceConfiguration", () => {
 		assert.equal(DEFAULT_API_REQUEST_INTERVAL_MS, 2_000);
 	});
 
+	it("leaves the model selection empty until the user chooses a model", () => {
+		const modelSetting = (adminConfig.items.devices.items as { attr: string; default?: string }[]).find(
+			item => item.attr === "model",
+		);
+		assert.equal(modelSetting?.default, "");
+	});
+
 	it("keeps the Admin host validator aligned with runtime validation", () => {
 		const hostSetting = (adminConfig.items.devices.items as { attr: string; validator: string }[]).find(
 			item => item.attr === "host",

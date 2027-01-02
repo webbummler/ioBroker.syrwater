@@ -79,7 +79,7 @@
 							"value": "safeFloorConnect"
 						}
 					],
-					"default": "trioDfrLs",
+					"default": "",
 					"validator": "!!data.model",
 					"validatorErrorText": "Select a SYR device model.",
 					"validatorNoSaveOnError": true
