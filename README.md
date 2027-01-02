@@ -122,7 +122,7 @@ Please refer to the [`dev-server` documentation](https://github.com/ioBroker/dev
 ### **WORK IN PROGRESS**
 * (webbummler) initial release
 * (webbummler) ADD: configure SYR devices by IPv4 address or hostname and model, with validated HTTP timeout, polling interval and per-device minimum API request interval (2 seconds by default).
-* (webbummler) ADD: poll all configured model profiles through their shared `/get/all` endpoint; set SERVICE access before each poll, reuse FACTORY access for up to 30 minutes, and reapply access after sleep.
+* (webbummler) ADD: poll all configured model profiles through their shared `/get/all` endpoint; attempt `ADM/(2)f` for profiles that need elevated access, reuse a successful activation for 30 minutes, and retry after sleep or a failed poll. Devices that respond with HTTP 404 or NSC are polled without ADM.
 * (webbummler) ADD: report device reachability through `info.unreachable`.
 
 ## License

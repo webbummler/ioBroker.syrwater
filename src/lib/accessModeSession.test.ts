@@ -1,34 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { shouldRefreshSyrAccessMode, SYR_FACTORY_ACCESS_MODE_REFRESH_INTERVAL_MS } from "./accessModeSession";
+import { shouldRefreshSyrAdm, SYR_ADM_REFRESH_INTERVAL_MS } from "./accessModeSession";
 
 describe("accessModeSession", () => {
-	it("sets FACTORY access mode when no successful request has been recorded", () => {
-		assert.equal(shouldRefreshSyrAccessMode("factory", undefined, 10_000), true);
+	it("sends ADM when no successful activation has been recorded", () => {
+		assert.equal(shouldRefreshSyrAdm(undefined, 10_000), true);
 	});
 
-	it("reuses FACTORY access mode until the 30-minute refresh interval expires", () => {
+	it("reuses ADM/(2)f for 30 minutes", () => {
 		const lastSetAt = 10_000;
-		assert.equal(
-			shouldRefreshSyrAccessMode(
-				"factory",
-				lastSetAt,
-				lastSetAt + SYR_FACTORY_ACCESS_MODE_REFRESH_INTERVAL_MS - 1,
-			),
-			false,
-		);
-		assert.equal(
-			shouldRefreshSyrAccessMode("factory", lastSetAt, lastSetAt + SYR_FACTORY_ACCESS_MODE_REFRESH_INTERVAL_MS),
-			true,
-		);
+		assert.equal(shouldRefreshSyrAdm(lastSetAt, lastSetAt + SYR_ADM_REFRESH_INTERVAL_MS - 1), false);
+		assert.equal(shouldRefreshSyrAdm(lastSetAt, lastSetAt + SYR_ADM_REFRESH_INTERVAL_MS), true);
 	});
 
-	it("sets SERVICE access mode before every poll", () => {
-		assert.equal(shouldRefreshSyrAccessMode("service", 10_000, 10_001), true);
-		assert.equal(shouldRefreshSyrAccessMode("service", 10_000, 10_000 + 60 * 60 * 1_000), true);
-	});
-
-	it("refreshes FACTORY access mode if the system clock moves backwards", () => {
-		assert.equal(shouldRefreshSyrAccessMode("factory", 20_000, 19_999), true);
+	it("sends ADM again if the system clock moves backwards", () => {
+		assert.equal(shouldRefreshSyrAdm(20_000, 19_999), true);
 	});
 });

@@ -1,4 +1,4 @@
-import { SYR_API_PORT, type SyrDeviceAccessMode } from "./deviceCapabilities";
+import { SYR_API_PORT } from "./deviceCapabilities";
 import { DEFAULT_API_REQUEST_INTERVAL_MS } from "./deviceConfiguration";
 
 /** Parsed identity and original payload returned by the SYR /get/all endpoint. */
@@ -94,15 +94,46 @@ export class SyrDeviceApiClient {
 	}
 
 	/**
-	 * Sets the access mode required by the selected device profile.
+	 * Activates ADM/(2)f when the device provides the optional ADM endpoint.
 	 *
-	 * @param mode - Required SERVICE or FACTORY access mode
+	 * Older firmware may require this command before protected values can be read.
+	 * Newer firmware can answer with HTTP 404 or NSC, which means ADM is not needed.
+	 *
+	 * @returns True when ADM was activated, false when the endpoint is not supported
 	 */
-	public async setAccessMode(mode: Exclude<SyrDeviceAccessMode, "none">): Promise<void> {
-		const command = mode === "service" ? "ADM/(1)" : "ADM/(2)f";
-		await this.executeRequest(`set/${command}`, async response => {
-			await response.arrayBuffer();
-		});
+	public async setAdmMode(): Promise<boolean> {
+		return this.executeRequest(
+			"set/ADM/(2)f",
+			async response => {
+				if (response.status === 404) {
+					return false;
+				}
+
+				const payload: unknown = await response.json();
+				if (!isRecord(payload)) {
+					throw new Error("SYR API returned an invalid ADM response.");
+				}
+
+				const responseKey = Object.keys(payload).find(key => {
+					const normalizedKey = key.toLowerCase();
+					return normalizedKey === "setadm(2)f" || normalizedKey === "adm(2)f";
+				});
+				if (!responseKey) {
+					throw new Error("SYR API ADM response does not contain the ADM/(2)f status.");
+				}
+
+				const status = payload[responseKey];
+				if (status === "FACTORY" || status === "OK") {
+					return true;
+				}
+				if (status === "NSC" || status === "ERROR: NSC") {
+					return false;
+				}
+
+				throw new Error(`SYR API ADM/(2)f request returned unexpected status "${String(status)}".`);
+			},
+			true,
+		);
 	}
 
 	/** Sends the device's SLP command to enter sleep mode. */
@@ -119,14 +150,18 @@ export class SyrDeviceApiClient {
 	 * @param handleResponse - Response parser or consumer
 	 * @returns The parsed response value
 	 */
-	private async executeRequest<T>(path: string, handleResponse: (response: Response) => Promise<T>): Promise<T> {
+	private async executeRequest<T>(
+		path: string,
+		handleResponse: (response: Response) => Promise<T>,
+		allowNotFound = false,
+	): Promise<T> {
 		return this.runExclusive(async () => {
 			const response = await this.fetchImplementation(new URL(path, this.baseUrl), {
 				method: "GET",
 				signal: AbortSignal.timeout(this.timeoutMs),
 			});
 
-			if (!response.ok) {
+			if (!response.ok && !(allowNotFound && response.status === 404)) {
 				throw new Error(`SYR API request failed with HTTP status ${response.status}.`);
 			}
 

@@ -48,10 +48,10 @@ describe("SyrDeviceApiClient", () => {
 		}
 	});
 
-	it("sets the required access mode, reads the device and optionally sends it to sleep", async () => {
+	it("sets ADM/(2)f, reads the device and optionally sends it to sleep", async () => {
 		const requestedUrls: string[] = [];
 		const responses = [
-			new Response(JSON.stringify({ "ADM(1)": "SERVICE" })),
+			new Response(JSON.stringify({ "setADM(2)f": "FACTORY" })),
 			new Response(JSON.stringify({ getSRN: "123456789", getVER: "134" })),
 			new Response(JSON.stringify({ SLP: "OK" })),
 		];
@@ -70,19 +70,19 @@ describe("SyrDeviceApiClient", () => {
 			},
 		});
 
-		await client.setAccessMode("service");
+		assert.equal(await client.setAdmMode(), true);
 		const result = await client.getAll();
 		await client.setSleepMode();
 
 		assert.equal(result.serialNumber, "123456789");
 		assert.deepEqual(requestedUrls, [
-			"http://192.0.2.10:5333/safe-tec/set/ADM/(1)",
+			"http://192.0.2.10:5333/safe-tec/set/ADM/(2)f",
 			"http://192.0.2.10:5333/safe-tec/get/all",
 			"http://192.0.2.10:5333/safe-tec/set/SLP",
 		]);
 	});
 
-	it("uses the FACTORY access command required by SafeFloor", async () => {
+	it("accepts the SafeFloor response key without the set prefix", async () => {
 		let requestedUrl = "";
 		const client = new SyrDeviceApiClient({
 			host: "192.0.2.10",
@@ -94,8 +94,31 @@ describe("SyrDeviceApiClient", () => {
 				return Promise.resolve(new Response(JSON.stringify({ "ADM(2)f": "FACTORY" })));
 			},
 		});
-		await client.setAccessMode("factory");
+		assert.equal(await client.setAdmMode(), true);
 		assert.equal(requestedUrl, "http://192.0.2.10:5333/floorsensor/set/ADM/(2)f");
+	});
+
+	it("treats an HTTP 404 from the optional ADM endpoint as not required", async () => {
+		const client = new SyrDeviceApiClient({
+			host: "192.0.2.10",
+			apiPath: "safe-tec",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 0,
+			fetchImplementation: () => Promise.resolve(new Response(null, { status: 404 })),
+		});
+		assert.equal(await client.setAdmMode(), false);
+	});
+
+	it("treats an NSC response from the optional ADM endpoint as not required", async () => {
+		const client = new SyrDeviceApiClient({
+			host: "192.0.2.10",
+			apiPath: "neosoft",
+			timeoutMs: 5_000,
+			minimumRequestIntervalMs: 0,
+			fetchImplementation: () =>
+				Promise.resolve(new Response(JSON.stringify({ "setADM(2)f": "ERROR: NSC" }))),
+		});
+		assert.equal(await client.setAdmMode(), false);
 	});
 
 	it("rejects non-success HTTP status codes", async () => {

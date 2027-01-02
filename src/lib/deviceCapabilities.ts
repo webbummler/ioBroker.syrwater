@@ -34,8 +34,6 @@ export const SYR_DEVICE_MODEL_IDS = [...SYR_PUBLIC_API_MODEL_IDS, ...SYR_ADDITIO
 export type SyrDeviceModelId = (typeof SYR_DEVICE_MODEL_IDS)[number];
 
 /** Access level required before reading a device. */
-export type SyrDeviceAccessMode = "none" | "service" | "factory";
-
 /** Product-specific functions that can be enabled for a model. */
 export type SyrDeviceFeature =
 	| "network"
@@ -66,7 +64,7 @@ export interface SyrDeviceModelDefinition {
 	/** API path segment used by the device family. */
 	readonly apiPath: "trio" | "neosoft" | "safe-tec" | "floorsensor";
 	/** Access mode required before reading values from this device. */
-	readonly readAccessMode: SyrDeviceAccessMode;
+	readonly requiresAdm: boolean;
 	/** Minimum firmware version stated in the SYR API reference, or unknown for additional profiles. */
 	readonly minimumFirmware: string | null;
 	/** Functions documented for this product. */
@@ -101,7 +99,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "trioLock",
 		name: "TRIO Lock",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "2.24",
 		features: LEAK_PROTECTION_FEATURES,
 	},
@@ -109,7 +107,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "safeTechLock",
 		name: "SafeTech Lock",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "2.24",
 		features: LEAK_PROTECTION_FEATURES,
 	},
@@ -117,7 +115,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "ac3200",
 		name: "AC 3200",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "2.24",
 		features: HEATING_FILLING_FEATURES,
 	},
@@ -125,7 +123,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "ac3228",
 		name: "AC 3228",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "2.24",
 		features: HEATING_FILLING_FEATURES,
 	},
@@ -133,7 +131,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "rsa",
 		name: "RSA",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "2.24",
 		features: [...COMMON_FEATURES, "backwash"],
 	},
@@ -141,7 +139,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "trioDfrLs",
 		name: "TRIO DFR LS",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "134",
 		features: LEAK_PROTECTION_FEATURES,
 	},
@@ -149,7 +147,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "safeTechPlus",
 		name: "SafeTech+",
 		apiPath: "trio",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "134",
 		features: LEAK_PROTECTION_FEATURES,
 	},
@@ -157,7 +155,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "neoSoft2500",
 		name: "NeoSoft 2500",
 		apiPath: "neosoft",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "1.026",
 		features: [...COMMON_FEATURES, "softening", "regenerationSettings"],
 		notes: ["Single-column softener: only bottle reserve RE1 is available."],
@@ -166,7 +164,7 @@ export const SYR_DEVICE_MODELS = {
 		id: "neoSoft5000",
 		name: "NeoSoft 5000",
 		apiPath: "neosoft",
-		readAccessMode: "none",
+		requiresAdm: false,
 		minimumFirmware: "1.060",
 		features: [...COMMON_FEATURES, "softening", "regenerationSettings"],
 		notes: [
@@ -178,19 +176,19 @@ export const SYR_DEVICE_MODELS = {
 		id: "safeTechConnect2422",
 		name: "SafeTech Connect 2422",
 		apiPath: "safe-tec",
-		readAccessMode: "service",
+		requiresAdm: true,
 		minimumFirmware: null,
 		features: ADDITIONAL_LEAK_PROTECTION_FEATURES,
 		notes: [
 			"SafeTech-family JSON API profile documented by the community and used by ioBroker.wamo.",
-			"SERVICE mode is required before protected values can be read.",
+			"Older firmware requires ADM/(2)f before protected values can be read; newer firmware may not provide the ADM endpoint.",
 		],
 	},
 	polygonvatro: {
 		id: "polygonvatro",
 		name: "POLYGONVATRO Water Monitor",
 		apiPath: "safe-tec",
-		readAccessMode: "service",
+		requiresAdm: true,
 		minimumFirmware: null,
 		features: [...LEAK_PROTECTION_FEATURES, "waterMeasurement", "floorSensorAssociation"],
 		notes: [
@@ -202,12 +200,12 @@ export const SYR_DEVICE_MODELS = {
 		id: "safeFloorConnect",
 		name: "SafeFloor Connect",
 		apiPath: "floorsensor",
-		readAccessMode: "factory",
+		requiresAdm: true,
 		minimumFirmware: null,
 		features: ["floorLeakDetection", "batteryMonitoring", "sleepManagement"],
 		notes: [
 			"Uses the floorsensor API path with the shared /get/all polling flow.",
-			"FACTORY mode is required before polling.",
+			"ADM/(2)f is attempted before polling; devices without the ADM endpoint are detected and polled without it.",
 			"Keeping the sensor online can significantly reduce battery life; sleeping after a poll is the default.",
 		],
 	},
