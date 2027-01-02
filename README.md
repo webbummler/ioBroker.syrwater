@@ -122,7 +122,7 @@ Please refer to the [`dev-server` documentation](https://github.com/ioBroker/dev
 ### **WORK IN PROGRESS**
 * (webbummler) initial release
 * (webbummler) ADD: configure SYR devices by IP address and model, with validated HTTP timeout and polling interval.
-* (webbummler) ADD: establish per-device local API communication using `/get/all` and a configurable request-spacing parameter (default 2 seconds).
+* (webbummler) ADD: establish per-device TRIO DFR LS communication using `/get/all` and a two-second request-spacing parameter.
 
 ## License
 MIT License
