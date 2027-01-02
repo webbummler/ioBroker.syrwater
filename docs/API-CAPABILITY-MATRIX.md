@@ -8,8 +8,8 @@ The adapter uses one shared local HTTP API port (`5333`). The URL path depends o
 
 | Device profile | API path | ADM required for protected values | Bulk read |
 | --- | --- | --- | --- |
-| Public TRIO products (7) | `/trio` | No ADM requirement documented | Not yet verified across all models |
-| Public NeoSoft 2500/5000 | `/neosoft` | No ADM requirement documented | Not yet verified across both models |
+| Public TRIO products (7) | `/trio` | No ADM requirement documented | Verified on the devices tested for this adapter |
+| Public NeoSoft 2500/5000 | `/neosoft` | No ADM requirement documented | Verified on the devices tested for this adapter |
 | SafeTech Connect 2422 | `/safe-tec` | Yes | `/get/all` documented by the community |
 | POLYGONVATRO Water Monitor | `/safe-tec` | Yes | `/get/all` documented by the community |
 | SafeFloor Connect accessory | `/floorsensor` | No mandatory ADM requirement established | WAMO polls individual commands |
@@ -126,7 +126,7 @@ The API reference defines `BAT` in hundredths of a volt; the capability metadata
 - additional SafeFloor is a distinct accessory API. Poll individual supported commands; do not assume `/get/all` works for it.
 - SYR recommends at least 10 seconds between requests to a device. Polling and writes must share one per-device request queue/mutex.
 - API errors such as `NSC` (unsupported command) and `MIMA` (value out of range) can be returned inside the JSON payload. A successful HTTP status alone does not mean the command succeeded.
-- The bulk route `/get/all` is not described in the public API reference. It is included in the observed device response supplied for this project and in the SafeTech community documentation. Its availability and response shape must be checked against captures from each current model before it becomes the only polling path.
+- The bulk route `/get/all` is not described in the public API reference. Its support has been verified on the SYR devices tested for this adapter and is used as the regular polling path for the public TRIO/NeoSoft profiles and SafeTech-family profiles. SafeFloor remains on its separate individual-command API. Continue to verify model- and firmware-specific response differences against real device captures.
 - A missing or `null` value is not a numeric zero or `false`. It must not be used to overwrite a previously valid state or to create an unsupported object.
 - The supplied `/trio/get/all` example contains `getHWV` and `getCCK`, which are not specified in the public command reference. `getHWV` must not become a model-identification rule without verified signatures; `getCCK` must be treated as sensitive and excluded from states and logs.
 
