@@ -12,5 +12,7 @@
 	"HTTP timeout must be an integer between 1 and 60 seconds.": "HTTP 超时必须是 1 到 60 秒之间的整数。",
 	"Polling interval": "轮询间隔",
 	"Delay between completed polling cycles for each device. The minimum is 10 seconds.": "每台设备完成一次轮询后到下一次轮询的间隔，最短为 10 秒。",
-	"Polling interval must be an integer between 10 and 86400 seconds.": "轮询间隔必须是 10 到 86400 秒之间的整数。"
+	"Polling interval must be an integer between 10 and 86400 seconds.": "轮询间隔必须是 10 到 86400 秒之间的整数。",
+	"Keep online": "保持在线",
+	"Only applies to models with sleep management. When disabled, supported devices are sent to sleep after each successful poll.": "仅适用于支持休眠管理的型号。关闭此选项后，支持该功能的设备将在每次成功轮询后进入休眠状态。"
 }
