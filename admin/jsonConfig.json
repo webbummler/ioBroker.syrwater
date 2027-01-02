@@ -5,7 +5,7 @@
 		"devices": {
 			"type": "table",
 			"label": "SYR devices",
-			"help": "Configure SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.",
+			"help": "Configure up to 84 SYR devices manually. Enter an IPv4 address or hostname for each device and select its model. The adapter reads the serial number from the device and uses it as its stable device identity.",
 			"items": [
 				{
 					"type": "text",

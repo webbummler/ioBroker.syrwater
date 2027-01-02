@@ -3,6 +3,11 @@ import { isValidDeviceHost, isValidNumber, SYR_DEVICE_HOST_REGEX } from "./utils
 
 export { SYR_DEVICE_HOST_REGEX };
 
+/** Maximum number of configured SYR devices. */
+export const MAX_SYR_DEVICES = 84;
+/** Maximum number of HTTP requests that may be active across all configured devices. */
+export const MAX_CONCURRENT_API_REQUESTS = 12;
+
 /** Default minimum time between API request starts for one device, in seconds. */
 export const DEFAULT_API_REQUEST_INTERVAL_SECONDS = 2;
 /** Default minimum time between API request starts for one device, in milliseconds. */
@@ -62,6 +67,9 @@ export function validateSyrAdapterConfig(value: unknown): string[] {
 	if (!Array.isArray(devices)) {
 		errors.push("The devices setting must be an array.");
 	} else {
+		if (devices.length > MAX_SYR_DEVICES) {
+			errors.push("A maximum of " + MAX_SYR_DEVICES + " SYR devices can be configured.");
+		}
 		const configuredHosts = new Set<string>();
 
 		devices.forEach((device: unknown, index: number) => {
