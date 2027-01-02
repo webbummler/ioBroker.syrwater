@@ -2,11 +2,7 @@
  * SYR Water Devices adapter
  */
 import * as utils from "@iobroker/adapter-core";
-import {
-	getSyrDeviceModel,
-	supportsSyrDeviceFeature,
-	type SyrDeviceModelId,
-} from "./lib/deviceCapabilities";
+import { getSyrDeviceModel, supportsSyrDeviceFeature, type SyrDeviceModelId } from "./lib/deviceCapabilities";
 import { DEFAULT_API_REQUEST_INTERVAL_SECONDS, validateSyrAdapterConfig } from "./lib/deviceConfiguration";
 import { shouldRefreshSyrAdm } from "./lib/accessModeSession";
 import { createDeviceUnreachableStateObject } from "./lib/deviceStatus";

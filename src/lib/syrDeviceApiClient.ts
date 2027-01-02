@@ -102,9 +102,7 @@ export class SyrDeviceApiClient {
 	 * @returns True when ADM was activated, false when the endpoint is not supported
 	 */
 	public async setAdmMode(): Promise<boolean> {
-		return this.executeRequest(
-			"set/ADM/(2)f",
-			async response => {
+		return this.executeRequest("set/ADM/(2)f", async response => {
 				if (response.status === 404) {
 					return false;
 				}
@@ -131,9 +129,7 @@ export class SyrDeviceApiClient {
 				}
 
 				throw new Error(`SYR API ADM/(2)f request returned unexpected status "${String(status)}".`);
-			},
-			true,
-		);
+		}, true);
 	}
 
 	/** Sends the device's SLP command to enter sleep mode. */
@@ -148,6 +144,7 @@ export class SyrDeviceApiClient {
 	 *
 	 * @param path - Relative API path below the model-specific base path
 	 * @param handleResponse - Response parser or consumer
+	 * @param allowNotFound - Whether HTTP 404 is passed to the response handler
 	 * @returns The parsed response value
 	 */
 	private async executeRequest<T>(

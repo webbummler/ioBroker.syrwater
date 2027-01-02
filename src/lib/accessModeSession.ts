@@ -13,9 +13,5 @@ export const SYR_ADM_REFRESH_INTERVAL_MS = 30 * 60 * 1_000;
  * @returns True when ADM/(2)f must be sent again
  */
 export function shouldRefreshSyrAdm(lastSetAt: number | undefined, now: number): boolean {
-	return (
-		lastSetAt === undefined ||
-		now < lastSetAt ||
-		now - lastSetAt >= SYR_ADM_REFRESH_INTERVAL_MS
-	);
+	return lastSetAt === undefined || now < lastSetAt || now - lastSetAt >= SYR_ADM_REFRESH_INTERVAL_MS;
 }

@@ -30,7 +30,7 @@ describe("deviceConfiguration", () => {
 		assert.equal(requestIntervalSetting.default, 2);
 		assert.equal(requestIntervalSetting.min, 1);
 		assert.equal(requestIntervalSetting.max, 60);
-		assert.ok(requestIntervalSetting?.validator?.includes("data.minimumRequestInterval === undefined"));
+		assert.ok(requestIntervalSetting.validator?.includes("data.minimumRequestInterval === undefined"));
 	});
 
 	it("leaves the model selection empty until the user chooses a model", () => {
